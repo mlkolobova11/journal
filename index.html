@@ -9,23 +9,6 @@
   <link rel="apple-touch-icon" href="8E902745-03F8-4718-9F08-BE404748B533.jpeg" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-useEffect(() => {
-  document.documentElement.setAttribute('data-theme', theme);
-
-  const themeColors = {
-    warm: '#5E4332',
-    cool: '#164266',
-    dark: '#131720',
-  };
-  const metaTheme = document.getElementById('themeColorMeta');
-  if (metaTheme) {
-    metaTheme.setAttribute('content', themeColors[theme] || '#5E4332');
-  }
-
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
-  } catch {}
-}, [theme]);
 
   <title>Журнал Старосты — Учет посещаемости</title>
   <script src="https://cdn.tailwindcss.com"></script>
