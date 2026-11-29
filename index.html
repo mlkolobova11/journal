@@ -231,10 +231,15 @@
       background: var(--scroll-thumb-hover);
     }
 
+    /* Обычная таблица на странице (без вертикального скролл-окна, только горизонтальный скролл при нехватке ширины) */
     .table-scroll-area {
-      max-height: 68vh;
-      min-height: 440px;
-      overflow: auto;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: visible;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      scrollbar-width: thin;
     }
     .sticky-thead {
       position: sticky;
@@ -275,6 +280,37 @@
       z-index: 30;
     }
 
+    /* Ручка для изменения ширины колонки ФИО */
+    .fio-resize-handle {
+      position: absolute;
+      top: 0;
+      right: -6px;
+      width: 14px;
+      height: 100%;
+      cursor: col-resize;
+      touch-action: none;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .fio-resize-handle::after {
+      content: '';
+      width: 3px;
+      height: 24px;
+      border-radius: 9999px;
+      background-color: var(--divider-section);
+      opacity: 0.45;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .fio-resize-handle:hover::after,
+    .fio-resize-handle.is-resizing::after {
+      opacity: 1;
+      transform: scaleX(1.3);
+    }
+
     /* Разграничительные линии в таблице и шапке (работают корректно с border-separate) */
     .divider-section-right {
       border-right: 2px solid var(--divider-section) !important;
@@ -311,39 +347,29 @@
       .sticky-right-2-header {
         position: static;
       }
-      .table-scroll-area {
-        max-height: 72vh;
-        min-height: 360px;
+      .fio-resize-handle::after {
+        opacity: 0.75;
+        height: 28px;
       }
     }
 
     /* Адаптация для планшетов и телефонов */
     html {
       width: 100%;
-      overflow-x: hidden;
+      overflow-x: clip;
       -webkit-text-size-adjust: 100%;
     }
 
     body {
       width: 100%;
       max-width: 100%;
-      overflow-x: hidden;
+      overflow-x: clip;
     }
 
     #root,
     #root > div {
       min-width: 0;
       width: 100%;
-    }
-
-    .table-scroll-area {
-      width: 100%;
-      max-width: 100%;
-      overflow: auto;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior-x: contain;
-      scrollbar-width: thin;
     }
 
     .table-scroll-area table {
@@ -393,11 +419,6 @@
         min-width: 0;
       }
 
-      .table-scroll-area {
-        max-height: 66vh;
-        min-height: 300px;
-      }
-
       .sticky-right-1,
       .sticky-right-2,
       .sticky-right-1-header,
@@ -431,11 +452,6 @@
         min-height: 38px;
       }
 
-      .table-scroll-area {
-        max-height: 60vh;
-        min-height: 260px;
-      }
-
       .table-scroll-area table {
         min-width: max-content;
       }
@@ -448,8 +464,6 @@
       .table-scroll-area .sticky-left,
       .table-scroll-area .sticky-left-header {
         left: 0;
-        min-width: 180px !important;
-        max-width: 200px;
       }
 
       .table-scroll-area .sticky-left-header {
@@ -508,12 +522,6 @@
         padding-left: 0.4rem;
         padding-right: 0.4rem;
       }
-
-      .table-scroll-area .sticky-left,
-      .table-scroll-area .sticky-left-header {
-        min-width: 155px !important;
-        max-width: 170px;
-      }
     }
 
   </style>
@@ -557,6 +565,7 @@
     const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
     const DEFAULT_WEEKS = 20;
     const THEME_STORAGE_KEY = 'starosta_journal_theme_v1';
+    const FIO_WIDTH_STORAGE_KEY = 'starosta_journal_fio_width_v1';
 
     const THEMES = [
       { id: 'warm', label: 'Теплая', dot: '#C49A6C' },
@@ -873,6 +882,67 @@
           return 'warm';
         }
       });
+
+      // Ширина колонки ФИО (можно двигать/сужать в мобильной и десктопной версии)
+      const [fioColWidth, setFioColWidth] = useState(() => {
+        try {
+          const saved = Number(localStorage.getItem(FIO_WIDTH_STORAGE_KEY));
+          if (saved >= 95 && saved <= 360) return saved;
+        } catch {}
+        return typeof window !== 'undefined' && window.innerWidth <= 640 ? 175 : 285;
+      });
+      const [isResizingFio, setIsResizingFio] = useState(false);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(FIO_WIDTH_STORAGE_KEY, String(fioColWidth));
+        } catch {}
+      }, [fioColWidth]);
+
+      const startFioResize = (clientX) => {
+        const startX = clientX;
+        const startWidth = fioColWidth;
+        const minW = window.innerWidth <= 640 ? 95 : 150;
+        const maxW = window.innerWidth <= 640 ? Math.min(300, window.innerWidth - 95) : 380;
+        setIsResizingFio(true);
+
+        const onMove = (moveClientX) => {
+          const delta = moveClientX - startX;
+          const next = Math.round(Math.max(minW, Math.min(maxW, startWidth + delta)));
+          setFioColWidth(next);
+        };
+
+        const handleMouseMove = (e) => {
+          e.preventDefault();
+          onMove(e.clientX);
+        };
+        const handleTouchMove = (e) => {
+          if (e.touches && e.touches[0]) {
+            e.preventDefault();
+            onMove(e.touches[0].clientX);
+          }
+        };
+        const cleanup = () => {
+          setIsResizingFio(false);
+          window.removeEventListener('mousemove', handleMouseMove);
+          window.removeEventListener('mouseup', cleanup);
+          window.removeEventListener('touchmove', handleTouchMove);
+          window.removeEventListener('touchend', cleanup);
+          window.removeEventListener('touchcancel', cleanup);
+        };
+
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', cleanup);
+        window.addEventListener('touchmove', handleTouchMove, { passive: false });
+        window.addEventListener('touchend', cleanup);
+        window.addEventListener('touchcancel', cleanup);
+      };
+
+      const toggleCompactFioWidth = () => {
+        setFioColWidth((prev) => (prev > 130 ? 110 : 185));
+      };
+
+      const isCompactFio = fioColWidth <= 145;
 
       useEffect(() => {
         document.documentElement.setAttribute('data-theme', theme);
@@ -1468,6 +1538,12 @@
 
       const hasScheduleNames = Object.keys(activeSemester.schedule || {}).length > 0;
 
+      const fioStickyColStyle = {
+        width: `${fioColWidth}px`,
+        minWidth: `${fioColWidth}px`,
+        maxWidth: `${fioColWidth}px`,
+      };
+
       return (
         <div className="min-h-screen flex flex-col">
           <input
@@ -2005,6 +2081,7 @@
                     )}
                   </div>
                   <div style={{ color: 'var(--text-muted)' }} className="text-xs">
+                    <span className="sm:hidden">Потяните правый край колонки ФИО или нажмите «» в заголовке, чтобы сузить её. </span>
                     При импорте .ics все пары выстраиваются с 1-й колонки дня, сдвоенные делятся на 2 пары подряд
                   </div>
                 </div>
@@ -2015,21 +2092,52 @@
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-strong)',
                   }}
-                  className="border rounded-2xl shadow-xs overflow-hidden"
+                  className="border rounded-2xl shadow-xs"
                 >
-                  <div className="table-scroll-area">
+                  <div className="table-scroll-area rounded-2xl">
                     <table className="w-full border-separate border-spacing-0 text-left">
                       <thead className="sticky-thead">
                         <tr>
                           <th
                             rowSpan={2}
                             style={{
+                              ...fioStickyColStyle,
                               backgroundColor: 'var(--bg-head)',
                               color: 'var(--text-secondary)',
                             }}
-                            className="sticky-left-header px-4 py-3 text-xs font-bold uppercase tracking-wider divider-section-right head-border-bottom min-w-[270px] sm:min-w-[300px]"
+                            className="sticky-left-header px-2.5 sm:px-4 py-3 text-xs font-bold uppercase tracking-wider divider-section-right head-border-bottom"
                           >
-                            № / ФИО студента
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="truncate">
+                                {isCompactFio ? '№ / ФИО' : '№ / ФИО студента'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={toggleCompactFioWidth}
+                                title={isCompactFio ? 'Расширить колонку ФИО' : 'Сузить колонку ФИО'}
+                                style={{
+                                  backgroundColor: 'var(--bg-surface)',
+                                  borderColor: 'var(--border-strong)',
+                                  color: 'var(--text-secondary)',
+                                }}
+                                className="sm:hidden shrink-0 px-1.5 py-0.5 rounded-md border text-[11px] font-bold leading-none cursor-pointer"
+                              >
+                                {isCompactFio ? '»' : '«'}
+                              </button>
+                            </div>
+                            <div
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                startFioResize(e.clientX);
+                              }}
+                              onTouchStart={(e) => {
+                                if (e.touches && e.touches[0]) {
+                                  startFioResize(e.touches[0].clientX);
+                                }
+                              }}
+                              title="Потяните, чтобы изменить ширину колонки ФИО"
+                              className={`fio-resize-handle ${isResizingFio ? 'is-resizing' : ''}`}
+                            />
                           </th>
 
                           {currentWeek.days.map((day, dIdx) => {
@@ -2200,48 +2308,51 @@
                               <tr key={student.id} className="transition-colors group">
                                 <td
                                   style={{
+                                    ...fioStickyColStyle,
                                     backgroundColor: 'var(--bg-surface)',
                                     color: 'var(--text-primary)',
                                   }}
-                                  className="sticky-left px-4 py-3 divider-section-right cell-border-bottom text-sm font-medium whitespace-nowrap"
+                                  className="sticky-left px-2.5 sm:px-4 py-3 divider-section-right cell-border-bottom text-xs sm:text-sm font-medium whitespace-nowrap overflow-hidden"
                                 >
-                                  <div className="flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2.5 min-w-0">
+                                  <div className="flex items-center justify-between gap-1.5 min-w-0">
+                                    <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
                                       <span
                                         style={{ color: 'var(--text-faint)' }}
-                                        className="text-xs font-semibold w-5 text-right shrink-0"
+                                        className="text-[11px] sm:text-xs font-semibold w-4 sm:w-5 text-right shrink-0"
                                       >
                                         {idx + 1}.
                                       </span>
                                       <span
-                                        className="truncate max-w-[185px] sm:max-w-[215px]"
+                                        className="truncate block min-w-0"
                                         title={student.name}
                                       >
                                         {student.name}
                                       </span>
                                     </div>
-                                    <div className="flex items-center gap-1 opacity-40 group-hover:opacity-100 transition-opacity shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setEditingStudent({ id: student.id, name: student.name })
-                                        }
-                                        title="Редактировать ФИО"
-                                        style={{ color: 'var(--text-muted)' }}
-                                        className="w-6 h-6 rounded-lg text-xs flex items-center justify-center cursor-pointer"
-                                      >
-                                        ✎
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setConfirmDeleteStudentId(student.id)}
-                                        title="Удалить студента"
-                                        style={{ color: 'var(--text-muted)' }}
-                                        className="w-6 h-6 rounded-lg text-xs flex items-center justify-center cursor-pointer"
-                                      >
-                                        ✕
-                                      </button>
-                                    </div>
+                                    {!isCompactFio && (
+                                      <div className="flex items-center gap-0.5 sm:gap-1 opacity-40 group-hover:opacity-100 transition-opacity shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setEditingStudent({ id: student.id, name: student.name })
+                                          }
+                                          title="Редактировать ФИО"
+                                          style={{ color: 'var(--text-muted)' }}
+                                          className="w-6 h-6 rounded-lg text-xs flex items-center justify-center cursor-pointer"
+                                        >
+                                          ✎
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmDeleteStudentId(student.id)}
+                                          title="Удалить студента"
+                                          style={{ color: 'var(--text-muted)' }}
+                                          className="w-6 h-6 rounded-lg text-xs flex items-center justify-center cursor-pointer"
+                                        >
+                                          ✕
+                                        </button>
+                                      </div>
+                                    )}
                                   </div>
                                 </td>
 
@@ -2379,32 +2490,36 @@
                       <tfoot style={{ backgroundColor: 'var(--bg-subhead)' }}>
                         <tr>
                           <td
-                            style={{ backgroundColor: 'var(--bg-subhead)' }}
-                            className="sticky-left px-4 py-3 divider-section-right"
+                            style={{
+                              ...fioStickyColStyle,
+                              backgroundColor: 'var(--bg-subhead)',
+                            }}
+                            className="sticky-left px-2.5 sm:px-4 py-3 divider-section-right"
                           >
-                            <form onSubmit={handleAddBottomStudent} className="flex items-center gap-2">
+                            <form onSubmit={handleAddBottomStudent} className="flex items-center gap-1.5 sm:gap-2">
                               <input
                                 ref={bottomInputRef}
                                 type="text"
                                 value={bottomStudentName}
                                 onChange={(e) => setBottomStudentName(e.target.value)}
-                                placeholder="Введите ФИО студента..."
+                                placeholder={isCompactFio ? 'ФИО...' : 'Введите ФИО студента...'}
                                 style={{
                                   backgroundColor: 'var(--bg-surface)',
                                   borderColor: 'var(--border-strong)',
                                   color: 'var(--text-primary)',
                                 }}
-                                className="flex-1 min-w-[160px] px-3 py-2 rounded-xl border text-xs sm:text-sm focus:outline-none"
+                                className="flex-1 min-w-0 px-2.5 sm:px-3 py-2 rounded-xl border text-xs sm:text-sm focus:outline-none"
                               />
                               <button
                                 type="submit"
+                                title="Добавить студента"
                                 style={{
                                   backgroundColor: 'var(--accent)',
                                   color: 'var(--accent-text)',
                                 }}
-                                className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0 transition-colors cursor-pointer"
+                                className="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold shrink-0 transition-colors cursor-pointer"
                               >
-                                + Добавить
+                                {isCompactFio ? '+' : '+ Добавить'}
                               </button>
                             </form>
                           </td>
@@ -2555,14 +2670,14 @@
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-strong)',
                   }}
-                  className="border rounded-2xl shadow-xs overflow-hidden"
+                  className="border rounded-2xl shadow-xs"
                 >
                   <div
                     style={{
                       backgroundColor: 'var(--bg-subhead)',
                       borderColor: 'var(--border-soft)',
                     }}
-                    className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2"
+                    className="px-4 py-3 border-b rounded-t-2xl flex flex-wrap items-center justify-between gap-2"
                   >
                     <span
                       style={{ color: 'var(--text-secondary)' }}
@@ -2576,19 +2691,50 @@
                     </div>
                   </div>
 
-                  <div className="table-scroll-area">
+                  <div className="table-scroll-area rounded-b-2xl">
                     <table className="w-full border-separate border-spacing-0 text-left">
                       <thead className="sticky-thead">
                         <tr>
                           <th
                             rowSpan={2}
                             style={{
+                              ...fioStickyColStyle,
                               backgroundColor: 'var(--bg-head)',
                               color: 'var(--text-secondary)',
                             }}
-                            className="sticky-left-header px-4 py-3 text-xs font-bold uppercase tracking-wider divider-section-right head-border-bottom min-w-[260px]"
+                            className="sticky-left-header px-2.5 sm:px-4 py-3 text-xs font-bold uppercase tracking-wider divider-section-right head-border-bottom"
                           >
-                            № / ФИО студента
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="truncate">
+                                {isCompactFio ? '№ / ФИО' : '№ / ФИО студента'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={toggleCompactFioWidth}
+                                title={isCompactFio ? 'Расширить колонку ФИО' : 'Сузить колонку ФИО'}
+                                style={{
+                                  backgroundColor: 'var(--bg-surface)',
+                                  borderColor: 'var(--border-strong)',
+                                  color: 'var(--text-secondary)',
+                                }}
+                                className="sm:hidden shrink-0 px-1.5 py-0.5 rounded-md border text-[11px] font-bold leading-none cursor-pointer"
+                              >
+                                {isCompactFio ? '»' : '«'}
+                              </button>
+                            </div>
+                            <div
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                startFioResize(e.clientX);
+                              }}
+                              onTouchStart={(e) => {
+                                if (e.touches && e.touches[0]) {
+                                  startFioResize(e.touches[0].clientX);
+                                }
+                              }}
+                              title="Потяните, чтобы изменить ширину колонки ФИО"
+                              className={`fio-resize-handle ${isResizingFio ? 'is-resizing' : ''}`}
+                            />
                           </th>
 
                           {weeks.map((w, wIdx) => {
@@ -2713,17 +2859,20 @@
                             return (
                               <tr key={student.id} className="transition-colors group">
                                 <td
-                                  style={{ backgroundColor: 'var(--bg-surface)' }}
-                                  className="sticky-left px-4 py-3 divider-section-right cell-border-bottom text-sm font-medium whitespace-nowrap"
+                                  style={{
+                                    ...fioStickyColStyle,
+                                    backgroundColor: 'var(--bg-surface)',
+                                  }}
+                                  className="sticky-left px-2.5 sm:px-4 py-3 divider-section-right cell-border-bottom text-xs sm:text-sm font-medium whitespace-nowrap overflow-hidden"
                                 >
-                                  <div className="flex items-center gap-2.5">
+                                  <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
                                     <span
                                       style={{ color: 'var(--text-faint)' }}
-                                      className="text-xs font-semibold w-5 text-right"
+                                      className="text-[11px] sm:text-xs font-semibold w-4 sm:w-5 text-right shrink-0"
                                     >
                                       {idx + 1}.
                                     </span>
-                                    <span className="truncate max-w-[210px]" title={student.name}>
+                                    <span className="truncate block min-w-0" title={student.name}>
                                       {student.name}
                                     </span>
                                   </div>
