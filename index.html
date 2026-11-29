@@ -8,6 +8,9 @@
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -320,6 +323,34 @@
 
   <script type="text/babel">
     const { useState, useEffect, useMemo, useRef } = React;
+
+    // Firebase: реальная авторизация Google и облачное хранение журнала
+    const firebaseConfig = {
+      apiKey: "AIzaSyBULlv3srCAApP6SmSX6-sNi7D4NgpLpog",
+      authDomain: "journalmslu.firebaseapp.com",
+      projectId: "journalmslu",
+      storageBucket: "journalmslu.firebasestorage.app",
+      messagingSenderId: "990514276805",
+      appId: "1:990514276805:web:7c599e125379eaed3a03ac"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const firebaseAuth = firebase.auth();
+    const firebaseDb = firebase.firestore();
+    const googleProvider = new firebase.auth.GoogleAuthProvider();
+
+    function normalizeJournalData(value) {
+      const parsed = value && typeof value === 'object' ? value : createInitialData();
+      return {
+        ...parsed,
+        semesters: (parsed.semesters || []).map((semester) => ({
+          ...semester,
+          weeksCount: Math.max(DEFAULT_WEEKS, Number(semester.weeksCount) || DEFAULT_WEEKS),
+          schedule: semester.schedule || {},
+          attendance: semester.attendance || {},
+          students: semester.students || [],
+        })),
+      };
+    }
 
     const DAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
     const DAYS_FULL = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
@@ -650,14 +681,10 @@
         } catch {}
       }, [theme]);
 
-      const [user, setUser] = useState(() => {
-        try {
-          const saved = localStorage.getItem(AUTH_STORAGE_KEY);
-          return saved ? JSON.parse(saved) : null;
-        } catch {
-          return null;
-        }
-      });
+      const [user, setUser] = useState(null);
+      const [cloudReady, setCloudReady] = useState(false);
+      const loginInProgressRef = useRef(false);
+      const handledAuthUidRef = useRef(null);
 
       const [data, setData] = useState(() => {
         try {
@@ -666,15 +693,7 @@
           const key = getStorageKeyForUser(parsedUser);
           const raw = localStorage.getItem(key);
           if (raw) {
-            const parsed = JSON.parse(raw);
-            parsed.semesters = (parsed.semesters || []).map((s) => ({
-              ...s,
-              weeksCount: Math.max(DEFAULT_WEEKS, Number(s.weeksCount) || DEFAULT_WEEKS),
-              schedule: s.schedule || {},
-              attendance: s.attendance || {},
-              students: s.students || [],
-            }));
-            return parsed;
+            return normalizeJournalData(JSON.parse(raw));
           }
         } catch (e) {
           console.error(e);
@@ -690,8 +709,6 @@
 
       // Модальные окна
       const [showGoogleModal, setShowGoogleModal] = useState(false);
-      const [googleNameInput, setGoogleNameInput] = useState('');
-      const [googleEmailInput, setGoogleEmailInput] = useState('');
       const [migrateDataInput, setMigrateDataInput] = useState(true);
 
       const [showNewSemModal, setShowNewSemModal] = useState(false);
@@ -723,14 +740,75 @@
         return () => clearTimeout(t);
       }, [toast]);
 
+      // Восстанавливаем сессию Google и загружаем данные из Firestore при открытии журнала
+      useEffect(() => {
+        const unsubscribe = firebaseAuth.onAuthStateChanged(async (firebaseUser) => {
+          if (!firebaseUser) {
+            setUser(null);
+            setCloudReady(true);
+            return;
+          }
+
+          const signedInUser = {
+            uid: firebaseUser.uid,
+            email: firebaseUser.email || '',
+            name: firebaseUser.displayName || firebaseUser.email || 'Староста',
+          };
+          setUser(signedInUser);
+
+          // При первом входе загрузку/перенос выполняет handleGoogleLogin
+          if (loginInProgressRef.current || handledAuthUidRef.current === firebaseUser.uid) return;
+
+          setCloudReady(false);
+          try {
+            const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get();
+            if (userDoc.exists && userDoc.data()?.data) {
+              const cloudData = normalizeJournalData(userDoc.data().data);
+              setData(cloudData);
+              localStorage.setItem(getStorageKeyForUser(signedInUser), JSON.stringify(cloudData));
+            } else {
+              // Если облачной копии пока нет, сохраняем локальные данные пользователя
+              const localRaw = localStorage.getItem(getStorageKeyForUser(signedInUser));
+              const initialData = localRaw ? normalizeJournalData(JSON.parse(localRaw)) : createInitialData();
+              setData(initialData);
+              await firebaseDb.collection('users').doc(firebaseUser.uid).set({
+                data: initialData,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+              }, { merge: true });
+            }
+          } catch (error) {
+            console.error('Firebase load error:', error);
+            notify('Не удалось загрузить данные из облака. Проверь подключение к интернету и правила Firestore.', 'error');
+          } finally {
+            setCloudReady(true);
+          }
+        });
+        return () => unsubscribe();
+      }, []);
+
+      // Локальная копия + синхронизация изменений с Firestore
       useEffect(() => {
         const key = getStorageKeyForUser(user);
         try {
           localStorage.setItem(key, JSON.stringify(data));
         } catch (e) {
-          notify('Ошибка сохранения данных', 'error');
+          notify('Ошибка локального сохранения данных', 'error');
         }
-      }, [data, user]);
+
+        if (!user?.uid || !cloudReady) return;
+        const saveTimer = setTimeout(async () => {
+          try {
+            await firebaseDb.collection('users').doc(user.uid).set({
+              data,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            }, { merge: true });
+          } catch (error) {
+            console.error('Firebase save error:', error);
+            notify('Не удалось синхронизировать данные с облаком', 'error');
+          }
+        }, 500);
+        return () => clearTimeout(saveTimer);
+      }, [data, user, cloudReady]);
 
       const activeSemester = useMemo(() => {
         return data.semesters.find((s) => s.id === data.activeSemesterId) || data.semesters[0];
@@ -942,65 +1020,73 @@
         notify('Семестр удален');
       };
 
-      // --- Google авторизация ---
+      // --- Google авторизация и облачная синхронизация ---
       const openGoogleModal = () => {
-        setGoogleNameInput(user?.name || 'Староста Группы');
-        setGoogleEmailInput(user?.email || '');
         setMigrateDataInput(false);
         setShowGoogleModal(true);
       };
 
-      const handleGoogleLogin = (e) => {
+      const handleGoogleLogin = async (e) => {
         e.preventDefault();
-        const email = googleEmailInput.trim();
-        const name = googleNameInput.trim() || 'Староста';
-        if (!email || !email.includes('@')) {
-          notify('Введите корректный адрес Google почты', 'error');
-          return;
-        }
-        const snapshot = JSON.parse(JSON.stringify(data));
-        const nextUser = { email, name };
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextUser));
+        const localSnapshot = normalizeJournalData(JSON.parse(JSON.stringify(data)));
+        loginInProgressRef.current = true;
+        setCloudReady(false);
+        try {
+          const result = await firebaseAuth.signInWithPopup(googleProvider);
+          const firebaseUser = result.user;
+          const userRef = firebaseDb.collection('users').doc(firebaseUser.uid);
+          const userDoc = await userRef.get();
+          let nextData;
 
-        const targetKey = getStorageKeyForUser(nextUser);
-        const existingRaw = localStorage.getItem(targetKey);
-        if (migrateDataInput || !existingRaw) {
-          localStorage.setItem(targetKey, JSON.stringify(snapshot));
-          setData(snapshot);
-        } else {
-          setData(JSON.parse(existingRaw));
-        }
+          if (userDoc.exists && userDoc.data()?.data && !migrateDataInput) {
+            // По умолчанию используем уже существующую облачную копию
+            nextData = normalizeJournalData(userDoc.data().data);
+          } else {
+            // Переносим текущие таблицы в аккаунт только по выбору пользователя
+            nextData = localSnapshot;
+            await userRef.set({
+              data: nextData,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            }, { merge: true });
+          }
 
-        setUser(nextUser);
-        setShowGoogleModal(false);
-        notify(`Вы вошли через Google: ${email}`);
+          handledAuthUidRef.current = firebaseUser.uid;
+          const nextUser = {
+            uid: firebaseUser.uid,
+            email: firebaseUser.email || '',
+            name: firebaseUser.displayName || firebaseUser.email || 'Староста',
+          };
+          localStorage.setItem(getStorageKeyForUser(nextUser), JSON.stringify(nextData));
+          setData(nextData);
+          setUser(nextUser);
+          setCloudReady(true);
+          setShowGoogleModal(false);
+          notify(`Вы вошли через Google: ${nextUser.email}`);
+        } catch (error) {
+          console.error('Google sign-in error:', error);
+          setCloudReady(true);
+          const message = error?.code === 'auth/popup-blocked'
+            ? 'Браузер заблокировал окно входа. Разреши всплывающие окна и попробуй снова.'
+            : error?.code === 'auth/unauthorized-domain'
+              ? 'Домен сайта не разрешён в Firebase Authentication. Добавь его в Authorized domains.'
+              : 'Не удалось войти через Google. Попробуй ещё раз.';
+          notify(message, 'error');
+        } finally {
+          loginInProgressRef.current = false;
+        }
       };
 
-     const handleGoogleLogout = () => {
-  try {
-    // Сохраняем все данные текущего аккаунта перед выходом
-    if (user?.email) {
-      const accountKey = getStorageKeyForUser(user);
-      localStorage.setItem(accountKey, JSON.stringify(data));
-    }
-
-    // Удаляем только информацию об авторизации
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-
-    setUser(null);
-
-    // Загружаем локальные данные
-    const localRaw = localStorage.getItem(`${DATA_PREFIX}local`);
-
-    setData(
-      localRaw ? JSON.parse(localRaw) : createInitialData()
-    );
-
-    notify('Данные аккаунта сохранены. Вы вышли из аккаунта');
-  } catch (error) {
-    notify('Ошибка сохранения данных', 'error');
-  }
-};
+      const handleGoogleLogout = async () => {
+        try {
+          await firebaseAuth.signOut();
+          const localRaw = localStorage.getItem(`${DATA_PREFIX}local`);
+          setData(localRaw ? normalizeJournalData(JSON.parse(localRaw)) : createInitialData());
+          notify('Вы вышли из Google аккаунта');
+        } catch (error) {
+          console.error('Google sign-out error:', error);
+          notify('Не удалось выйти из аккаунта', 'error');
+        }
+      };
 
       // --- Импорт и очистка .ics (отвязан от времени смен, делит сдвоенные пары на 2 подряд, ставит с 1-й клеточки дня) ---
       const handleICSFileChange = (e) => {
@@ -2564,46 +2650,9 @@
                 </div>
 
                 <form onSubmit={handleGoogleLogin} className="space-y-4">
-                  <div>
-                    <label
-                      style={{ color: 'var(--text-secondary)' }}
-                      className="block text-xs font-semibold mb-1"
-                    >
-                      Имя старосты
-                    </label>
-                    <input
-                      type="text"
-                      value={googleNameInput}
-                      onChange={(e) => setGoogleNameInput(e.target.value)}
-                      style={{
-                        backgroundColor: 'var(--bg-subhead)',
-                        borderColor: 'var(--border-soft)',
-                        color: 'var(--text-primary)',
-                      }}
-                      className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      style={{ color: 'var(--text-secondary)' }}
-                      className="block text-xs font-semibold mb-1"
-                    >
-                      Google аккаунт (Email)
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      value={googleEmailInput}
-                      onChange={(e) => setGoogleEmailInput(e.target.value)}
-                      placeholder="starosta@gmail.com"
-                      style={{
-                        backgroundColor: 'var(--bg-subhead)',
-                        borderColor: 'var(--border-soft)',
-                        color: 'var(--text-primary)',
-                      }}
-                      className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none"
-                    />
-                  </div>
+                  <p style={{ color: 'var(--text-secondary)' }} className="text-sm">
+                    Откроется защищённое окно Google. Выбери аккаунт, к которому нужно привязать журнал.
+                  </p>
 
                   <label className="flex items-center gap-2.5 cursor-pointer">
                     <input
@@ -2613,7 +2662,7 @@
                       className="w-4 h-4 rounded"
                     />
                     <span style={{ color: 'var(--text-secondary)' }} className="text-xs">
-                      Сохранить текущие таблицы в этот аккаунт
+                      Перенести текущие таблицы в этот аккаунт (если в нём уже есть журнал, он будет заменён)
                     </span>
                   </label>
 
@@ -2634,7 +2683,7 @@
                       style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
                       className="px-5 py-2.5 rounded-xl text-sm font-medium cursor-pointer"
                     >
-                      Войти
+                      Продолжить с Google
                     </button>
                   </div>
                 </form>
