@@ -316,6 +316,206 @@
         min-height: 360px;
       }
     }
+
+    /* Адаптация для планшетов и телефонов */
+    html {
+      width: 100%;
+      overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
+    #root,
+    #root > div {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .table-scroll-area {
+      width: 100%;
+      max-width: 100%;
+      overflow: auto;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      scrollbar-width: thin;
+    }
+
+    .table-scroll-area table {
+      width: max-content;
+      min-width: 100%;
+      table-layout: auto;
+    }
+
+    button,
+    select,
+    input,
+    textarea {
+      touch-action: manipulation;
+    }
+
+    @media (max-width: 900px) {
+      .journal-header > div {
+        height: auto;
+        min-height: 4rem;
+        padding-top: 0.6rem;
+        padding-bottom: 0.6rem;
+        flex-wrap: wrap;
+        row-gap: 0.6rem;
+      }
+
+      .journal-header > div > nav,
+      .journal-header > div > div:nth-child(2) {
+        order: 3;
+        flex: 1 1 100%;
+        width: 100%;
+        min-width: 0;
+      }
+
+      .journal-header > div > div:last-child {
+        order: 2;
+        margin-left: auto;
+        max-width: 100%;
+      }
+
+      .journal-header > div > div:nth-child(2) {
+        overflow-x: auto;
+        padding-bottom: 0.2rem;
+        scrollbar-width: thin;
+      }
+
+      main {
+        min-width: 0;
+      }
+
+      .table-scroll-area {
+        max-height: 66vh;
+        min-height: 300px;
+      }
+
+      .sticky-right-1,
+      .sticky-right-2,
+      .sticky-right-1-header,
+      .sticky-right-2-header {
+        position: static;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .journal-header > div {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+      }
+
+      main {
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+        padding-top: 0.75rem !important;
+        padding-bottom: 1rem !important;
+      }
+
+      .journal-header > div > div:first-child {
+        gap: 0.5rem;
+      }
+
+      .journal-header > div > div:last-child {
+        gap: 0.35rem;
+      }
+
+      .journal-header button {
+        min-height: 38px;
+      }
+
+      .table-scroll-area {
+        max-height: 60vh;
+        min-height: 260px;
+      }
+
+      .table-scroll-area table {
+        min-width: max-content;
+      }
+
+      .table-scroll-area th,
+      .table-scroll-area td {
+        white-space: nowrap;
+      }
+
+      .table-scroll-area .sticky-left,
+      .table-scroll-area .sticky-left-header {
+        left: 0;
+        min-width: 180px !important;
+        max-width: 200px;
+      }
+
+      .table-scroll-area .sticky-left-header {
+        z-index: 36;
+      }
+
+      .table-scroll-area .sticky-left {
+        z-index: 21;
+      }
+
+      .fixed.inset-0 {
+        padding: max(0.65rem, env(safe-area-inset-top))
+                 0.65rem
+                 max(0.65rem, env(safe-area-inset-bottom));
+        align-items: center;
+        overflow-y: auto;
+      }
+
+      .fixed.inset-0 > div {
+        width: 100%;
+        max-width: 100%;
+        max-height: calc(100dvh - 1.3rem);
+        overflow-y: auto;
+        padding: 1rem !important;
+        border-radius: 1.25rem;
+      }
+
+      .fixed.inset-0 [class~="grid-cols-2"] {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .fixed.bottom-5.right-5 {
+        left: 0.75rem;
+        right: 0.75rem;
+        bottom: max(0.75rem, env(safe-area-inset-bottom));
+        max-width: none;
+        width: auto;
+        justify-content: flex-start;
+      }
+
+      input,
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .journal-header > div > div:last-child {
+        width: 100%;
+        justify-content: space-between;
+        margin-left: 0;
+      }
+
+      .journal-header > div > div:last-child > div:first-child button {
+        padding-left: 0.4rem;
+        padding-right: 0.4rem;
+      }
+
+      .table-scroll-area .sticky-left,
+      .table-scroll-area .sticky-left-header {
+        min-width: 155px !important;
+        max-width: 170px;
+      }
+    }
+
   </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased">
@@ -1310,7 +1510,7 @@
             className="journal-header sticky top-0 z-40"
             style={{ color: 'var(--header-text)' }}
           >
-            <div className="max-w-[1560px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div className="max-w-[1560px] mx-auto px-4 sm:px-6 min-h-16 h-auto py-2 flex flex-wrap items-center justify-between gap-3">
               {/* Логотип */}
               <div className="flex items-center gap-3 shrink-0">
                 <div
