@@ -946,7 +946,7 @@
       const openGoogleModal = () => {
         setGoogleNameInput(user?.name || 'Староста Группы');
         setGoogleEmailInput(user?.email || '');
-        setMigrateDataInput(true);
+        setMigrateDataInput(false);
         setShowGoogleModal(true);
       };
 
@@ -976,17 +976,31 @@
         notify(`Вы вошли через Google: ${email}`);
       };
 
-      const handleGoogleLogout = () => {
-        localStorage.removeItem(AUTH_STORAGE_KEY);
-        setUser(null);
-        const localRaw = localStorage.getItem(`${DATA_PREFIX}local`);
-        if (localRaw) {
-          setData(JSON.parse(localRaw));
-        } else {
-          setData(createInitialData());
-        }
-        notify('Вы вышли из Google аккаунта');
-      };
+     const handleGoogleLogout = () => {
+  try {
+    // Сохраняем все данные текущего аккаунта перед выходом
+    if (user?.email) {
+      const accountKey = getStorageKeyForUser(user);
+      localStorage.setItem(accountKey, JSON.stringify(data));
+    }
+
+    // Удаляем только информацию об авторизации
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+
+    setUser(null);
+
+    // Загружаем локальные данные
+    const localRaw = localStorage.getItem(`${DATA_PREFIX}local`);
+
+    setData(
+      localRaw ? JSON.parse(localRaw) : createInitialData()
+    );
+
+    notify('Данные аккаунта сохранены. Вы вышли из аккаунта');
+  } catch (error) {
+    notify('Ошибка сохранения данных', 'error');
+  }
+};
 
       // --- Импорт и очистка .ics (отвязан от времени смен, делит сдвоенные пары на 2 подряд, ставит с 1-й клеточки дня) ---
       const handleICSFileChange = (e) => {
