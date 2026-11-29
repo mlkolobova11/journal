@@ -9,6 +9,8 @@
   <link rel="apple-touch-icon" href="8E902745-03F8-4718-9F08-BE404748B533.jpeg" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <!-- Цвет верхней панели браузера; обновляется при переключении темы -->
+  <meta name="theme-color" content="#654836" />
 
   <title>Журнал Старосты — Учет посещаемости</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -951,18 +953,27 @@
 
       const isCompactFio = fioColWidth <= 145;
 
-            useEffect(() => {
+      useEffect(() => {
         document.documentElement.setAttribute('data-theme', theme);
-        const themeColors = { warm: '#5E4332', cool: '#164266', dark: '#131720' };
-        const metaTheme = document.getElementById('themeColorMeta');
-        if (metaTheme) {
-          metaTheme.setAttribute('content', themeColors[theme] || '#5E4332');
+
+        // Синхронизируем цвет панели браузера с выбранной темой без перезагрузки.
+        const browserThemeColors = {
+          warm: '#654836',
+          cool: '#1B4F78',
+          dark: '#181D26',
+        };
+        let themeColorMeta = document.querySelector('meta[name="theme-color"]');
+        if (!themeColorMeta) {
+          themeColorMeta = document.createElement('meta');
+          themeColorMeta.name = 'theme-color';
+          document.head.appendChild(themeColorMeta);
         }
+        themeColorMeta.setAttribute('content', browserThemeColors[theme] || browserThemeColors.warm);
+
         try {
           localStorage.setItem(THEME_STORAGE_KEY, theme);
         } catch {}
       }, [theme]);
-
 
       const [user, setUser] = useState(null);
       const [cloudReady, setCloudReady] = useState(false);
