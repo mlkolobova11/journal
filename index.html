@@ -588,45 +588,36 @@
     ];
 
     // Максимальное сокращение названий предметов:
-    // "практическая фонетика 1ия" -> "ПФ 1ИЯ"
-    // "практикум по устной..." -> "ПУиПК" (или "ПУиПК 2ИЯ", если указан язык)
+    // "практическая фонетика 1ия" -> "ПФ 1ия"
+    // "практикум по устной..." -> "ПУиПК №ия" (или конкретный номер/язык, если указан)
     function abbreviateSubjectName(rawName, maxLen = 14) {
       const clean = String(rawName || '').replace(/\s+/g, ' ').trim();
       if (!clean) return '';
 
       const lower = clean.toLowerCase();
 
-      // 1. Определяем обозначение иностранного языка
+      // Извлекаем номер/обозначение иностранного языка или дисциплины.
+      // Сначала проверяем составное обозначение «1/2 ИЯ», чтобы оно
+      // не распознавалось как «2 ИЯ» и не превращалось в «№ия» или «ВИ/ПИ».
       let langTag = '';
-
-      // Ищем "первый иностранный язык" и "второй иностранный язык"
-      if (/перв\w*\s+иностранн\w*\s+язык/i.test(clean)) {
-        langTag = '1ИЯ';
-      } else if (/втор\w*\s+иностранн\w*\s+язык/i.test(clean)) {
-        langTag = '2ИЯ';
-      }
-      // Составное обозначение "1/2 ИЯ"
-      else if (/1\s*\/\s*2\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i.test(clean)) {
+      const combinedLangMatch = clean.match(/1\s*\/\s*2\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
+      const numLangMatch = clean.match(/([1-9])\s*(?:[-–]?\s*й)?\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
+      // Старые варианты обозначения в расписании («№ия» и «ВИ/ПИ»)
+      // приводим к единому виду «1/2 ИЯ».
+      const sharedLangAlias = /№\s*ия|ви\s*\/\s*пи/i.test(clean);
+      if (combinedLangMatch || sharedLangAlias) {
         langTag = '1/2 ИЯ';
-      }
-      // "1 ИЯ", "2 ИЯ" и т.д.
-      else {
-        const numLangMatch = clean.match(/([1-9])\s*(?:[-–]?\s*й)?\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
-        if (numLangMatch) {
-          langTag = `${numLangMatch[1]}ИЯ`;
-        }
-        // Просто "иностранный язык" без номера
-        else if (/(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i.test(clean)) {
-          langTag = 'ИЯ';
-        }
+      } else if (numLangMatch) {
+        langTag = `${numLangMatch[1]}ия`;
+      } else if (/(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i.test(clean)) {
+        langTag = 'ия';
       }
 
-      // 2. Сокращаем название предмета
       if (/практическ\w*\s+фонетик\w*/i.test(lower)) {
         return langTag ? `ПФ ${langTag}` : 'ПФ';
       }
       if (/практикум\s+по\s+устн\w*/i.test(lower) || /устн\w*\s+(?:реч\w*|коммуникац\w*|перевод\w*)/i.test(lower)) {
-        return langTag ? `ПУиПК ${langTag}` : 'ПУиПК';
+        return `ПУиПК ${langTag || '№ия'}`;
       }
       if (/практическ\w*\s+грамматик\w*/i.test(lower)) {
         return langTag ? `ПГ ${langTag}` : 'ПГ';
@@ -3639,5 +3630,1724 @@
                                   color: 'var(--text-primary)',
                                 }}
                                 className={`px-2 py-2.5 text-center head-border-bottom ${
-                                  isLastDay ? 'divider-section-right' : 'div
-[file content end]
+                                  isLastDay ? 'divider-section-right' : 'divider-day-right'
+                                }`}
+                              >
+                                <div className="text-xs font-bold">{day.fullName}</div>
+                                <div
+                                  style={{ color: 'var(--text-muted)' }}
+                                  className="text-[11px] font-medium"
+                                >
+                                  {day.dateRuShort}
+                                </div>
+                              </th>
+                            );
+                          })}
+
+                          <th
+                            rowSpan={2}
+                            style={{
+                              backgroundColor: 'var(--bg-sum-week)',
+                              color: 'var(--text-primary)',
+                            }}
+                            className="sticky-right-1-header px-2.5 py-2 text-center text-xs font-bold divider-pair-right head-border-bottom min-w-[92px] w-[92px]"
+                          >
+                            Пропуски за неделю
+                            <span
+                              style={{ color: 'var(--text-muted)' }}
+                              className="block text-[10px] font-normal"
+                            >
+                              (акад. ч.)
+                            </span>
+                          </th>
+                          <th
+                            rowSpan={2}
+                            style={{
+                              backgroundColor: 'var(--bg-sum-sem)',
+                              color: 'var(--text-primary)',
+                            }}
+                            className="sticky-right-2-header px-2.5 py-2 text-center text-xs font-bold head-border-bottom min-w-[92px] w-[92px]"
+                          >
+                            Пропуски за семестр
+                            <span
+                              style={{ color: 'var(--text-muted)' }}
+                              className="block text-[10px] font-normal"
+                            >
+                              (акад. ч.)
+                            </span>
+                          </th>
+                        </tr>
+
+                        <tr>
+                          {currentWeek.days.map((day, dIdx) => {
+                            const isLastDay = dIdx === currentWeek.days.length - 1;
+                            return [1, 2, 3, 4].map((pairNum) => {
+                              const pairLabels = ['1-ая', '2-ая', '3-я', '4-я'];
+                              const subjectName =
+                                activeSemester.schedule?.[`${day.dateISO}_${pairNum}`] || '';
+                              const shortSubj = abbreviateSubjectName(subjectName, 14);
+
+                              let rightDividerClass = 'divider-pair-right';
+                              if (pairNum === 4) {
+                                rightDividerClass = isLastDay
+                                  ? 'divider-section-right'
+                                  : 'divider-day-right';
+                              }
+
+                              return (
+                                <th
+                                  key={`${day.dateISO}_${pairNum}`}
+                                  title={
+                                    subjectName
+                                      ? `${subjectName} (${shortSubj})`
+                                      : hasScheduleNames
+                                      ? 'Нет пары'
+                                      : pairLabels[pairNum - 1]
+                                  }
+                                  style={{ backgroundColor: 'var(--bg-subhead)' }}
+                                  className={`py-1.5 px-1 text-center min-w-[54px] max-w-[78px] head-border-bottom ${rightDividerClass} group`}
+                                >
+                                  {!hasScheduleNames && (
+                                    <div
+                                      style={{ color: 'var(--text-secondary)' }}
+                                      className="text-[11px] font-bold leading-tight"
+                                    >
+                                      {pairLabels[pairNum - 1]}
+                                    </div>
+                                  )}
+                                  <div
+                                    style={{ color: 'var(--text-muted)' }}
+                                    className="text-[10px] font-medium truncate mt-0.5 min-h-[14px]"
+                                  >
+                                    {shortSubj}
+                                  </div>
+                                  <div className="flex items-center justify-center gap-0.5 mt-1 opacity-30 group-hover:opacity-100 transition-opacity">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleBulkPairStatus(day.dateISO, pairNum, 'P')}
+                                      title="Отметить всех присутствующими (+)"
+                                      style={{
+                                        backgroundColor: 'var(--present-bg)',
+                                        color: 'var(--present-text)',
+                                      }}
+                                      className="w-3.5 h-3.5 rounded text-[9px] flex items-center justify-center font-bold cursor-pointer"
+                                    >
+                                      +
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleBulkPairStatus(day.dateISO, pairNum, 'N')}
+                                      title="Отметить всем Н"
+                                      style={{
+                                        backgroundColor: 'var(--absent-n-bg)',
+                                        color: 'var(--absent-n-text)',
+                                      }}
+                                      className="w-3.5 h-3.5 rounded text-[9px] flex items-center justify-center font-bold cursor-pointer"
+                                    >
+                                      Н
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleBulkPairStatus(day.dateISO, pairNum, 'EMPTY')}
+                                      title="Очистить пару (пусто)"
+                                      style={{
+                                        backgroundColor: 'var(--bg-subtle)',
+                                        color: 'var(--text-muted)',
+                                      }}
+                                      className="w-3.5 h-3.5 rounded text-[9px] flex items-center justify-center font-bold cursor-pointer"
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                </th>
+                              );
+                            });
+                          })}
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {filteredStudents.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={27}
+                              style={{ backgroundColor: 'var(--bg-surface)' }}
+                              className="py-12 px-6 text-center cell-border-bottom"
+                            >
+                              <div className="max-w-md mx-auto">
+                                <p className="text-base font-bold mb-1">
+                                  {searchQuery ? 'Студенты не найдены' : 'Список группы пока пуст'}
+                                </p>
+                                <p style={{ color: 'var(--text-muted)' }} className="text-xs">
+                                  {searchQuery
+                                    ? 'Попробуйте изменить запрос поиска.'
+                                    : 'Введите ФИО студента в поле внизу таблицы или нажмите «+ Вставить список».'}
+                                </p>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredStudents.map((student, idx) => {
+                            const stStat = stats.byStudent[student.id];
+                            const wStat = stStat?.weeks[currentWeek.weekNum] || {
+                              n: 0,
+                              b: 0,
+                              total: 0,
+                            };
+                            const semTotal = stStat?.semTotal || 0;
+
+                            return (
+                              <tr key={student.id} className="transition-colors group">
+                                <td
+                                  style={{
+                                    ...fioStickyColStyle,
+                                    backgroundColor: 'var(--bg-surface)',
+                                    color: 'var(--text-primary)',
+                                  }}
+                                  className="sticky-left px-2.5 sm:px-4 py-3 divider-section-right cell-border-bottom text-xs sm:text-sm font-medium whitespace-nowrap overflow-hidden"
+                                >
+                                  <div className="flex items-center justify-between gap-1.5 min-w-0">
+                                    <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
+                                      <span
+                                        style={{ color: 'var(--text-faint)' }}
+                                        className="text-[11px] sm:text-xs font-semibold w-4 sm:w-5 text-right shrink-0"
+                                      >
+                                        {idx + 1}.
+                                      </span>
+                                      <span
+                                        className="truncate block min-w-0"
+                                        title={student.name}
+                                      >
+                                        {student.name}
+                                      </span>
+                                    </div>
+                                    {!isCompactFio && (
+                                      <div className="flex items-center gap-0.5 sm:gap-1 opacity-40 group-hover:opacity-100 transition-opacity shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setEditingStudent({ id: student.id, name: student.name })
+                                          }
+                                          title="Редактировать ФИО"
+                                          style={{ color: 'var(--text-muted)' }}
+                                          className="w-6 h-6 rounded-lg text-xs flex items-center justify-center cursor-pointer"
+                                        >
+                                          ✎
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmDeleteStudentId(student.id)}
+                                          title="Удалить студента"
+                                          style={{ color: 'var(--text-muted)' }}
+                                          className="w-6 h-6 rounded-lg text-xs flex items-center justify-center cursor-pointer"
+                                        >
+                                          ✕
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+
+                                {currentWeek.days.map((day, dIdx) => {
+                                  const isLastDay = dIdx === currentWeek.days.length - 1;
+                                  return [1, 2, 3, 4].map((pairNum) => {
+                                    const key = `${student.id}_${day.dateISO}_${pairNum}`;
+                                    const status = getEffectiveCellStatus(
+                                      activeSemester,
+                                      student.id,
+                                      day.dateISO,
+                                      pairNum
+                                    );
+                                    const subj = activeSemester.schedule?.[`${day.dateISO}_${pairNum}`];
+
+                                    let btnStyle = {
+                                      backgroundColor: 'var(--empty-cell-bg)',
+                                      color: 'var(--text-faint)',
+                                      borderColor: 'var(--empty-cell-border)',
+                                    };
+                                    let symbol = '';
+                                    let hint = 'Пустая пара (нажмите, чтобы отметить вручную)';
+                                    let weightClass = 'font-normal';
+
+                                    if (status === 'P') {
+                                      btnStyle = {
+                                        backgroundColor: 'var(--present-bg)',
+                                        color: 'var(--present-text)',
+                                        borderColor: 'var(--present-border)',
+                                      };
+                                      symbol = '+';
+                                      hint = 'Присутствует';
+                                      weightClass = 'font-semibold';
+                                    } else if (status === 'N') {
+                                      btnStyle = {
+                                        backgroundColor: 'var(--absent-n-bg)',
+                                        color: 'var(--absent-n-text)',
+                                        borderColor: 'var(--absent-n-border)',
+                                      };
+                                      symbol = 'Н';
+                                      hint = 'Пропуск по неуважительной причине (2 акад. ч.)';
+                                      weightClass = 'font-bold';
+                                    } else if (status === 'B') {
+                                      btnStyle = {
+                                        backgroundColor: 'var(--absent-b-bg)',
+                                        color: 'var(--absent-b-text)',
+                                        borderColor: 'var(--absent-b-border)',
+                                      };
+                                      symbol = 'Б';
+                                      hint = 'Пропуск по болезни (2 акад. ч.)';
+                                      weightClass = 'font-bold';
+                                    }
+
+                                    let rightDividerClass = 'divider-pair-right';
+                                    if (pairNum === 4) {
+                                      rightDividerClass = isLastDay
+                                        ? 'divider-section-right'
+                                        : 'divider-day-right';
+                                    }
+
+                                    return (
+                                      <td
+                                        key={key}
+                                        style={{ backgroundColor: 'var(--bg-surface)' }}
+                                        className={`p-1 text-center cell-border-bottom ${rightDividerClass}`}
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleToggleCell(student.id, day.dateISO, pairNum)
+                                          }
+                                          title={`${student.name} • ${day.shortName} (${day.dateNumeric})${
+                                            subj ? ` (${subj})` : ''
+                                          }: ${hint}`}
+                                          style={btnStyle}
+                                          className={`att-btn w-8 h-8 rounded-lg border text-xs flex items-center justify-center mx-auto cursor-pointer ${weightClass}`}
+                                        >
+                                          {symbol}
+                                        </button>
+                                      </td>
+                                    );
+                                  });
+                                })}
+
+                                <td
+                                  style={{ backgroundColor: 'var(--bg-cell-sum-week)' }}
+                                  className="sticky-right-1 px-2 py-2 text-center divider-pair-right cell-border-bottom w-[92px]"
+                                >
+                                  {wStat.total > 0 ? (
+                                    <div>
+                                      <div
+                                        style={{
+                                          backgroundColor: 'var(--accent)',
+                                          color: 'var(--accent-text)',
+                                        }}
+                                        className="inline-block px-2 py-0.5 rounded-md text-xs font-bold"
+                                      >
+                                        {wStat.total} ч.
+                                      </div>
+                                      <div
+                                        style={{ color: 'var(--text-muted)' }}
+                                        className="text-[10px] mt-0.5"
+                                      >
+                                        {wStat.n > 0 && (
+                                          <span
+                                            style={{ color: 'var(--absent-n-text)' }}
+                                            className="font-semibold"
+                                          >
+                                            Н:{wStat.n}
+                                          </span>
+                                        )}
+                                        {wStat.n > 0 && wStat.b > 0 ? ' ' : ''}
+                                        {wStat.b > 0 && (
+                                          <span
+                                            style={{ color: 'var(--absent-b-text)' }}
+                                            className="font-semibold"
+                                          >
+                                            Б:{wStat.b}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span style={{ color: 'var(--text-faint)' }} className="text-xs">
+                                      0 ч.
+                                    </span>
+                                  )}
+                                </td>
+
+                                <td
+                                  style={{ backgroundColor: 'var(--bg-cell-sum-sem)' }}
+                                  className="sticky-right-2 px-2 py-2 text-center cell-border-bottom w-[92px]"
+                                >
+                                  {semTotal > 0 ? (
+                                    <span className="text-sm font-bold">{semTotal} ч.</span>
+                                  ) : (
+                                    <span style={{ color: 'var(--text-faint)' }} className="text-xs">
+                                      0 ч.
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+
+                      {/* НИЖНЯЯ СТРОКА ДОБАВЛЕНИЯ СТУДЕНТОВ */}
+                      <tfoot style={{ backgroundColor: 'var(--bg-subhead)' }}>
+                        <tr>
+                          <td
+                            style={{
+                              ...fioStickyColStyle,
+                              backgroundColor: 'var(--bg-subhead)',
+                            }}
+                            className="sticky-left px-2.5 sm:px-4 py-3 divider-section-right"
+                          >
+                            <form onSubmit={handleAddBottomStudent} className="flex items-center gap-1.5 sm:gap-2">
+                              <input
+                                ref={bottomInputRef}
+                                type="text"
+                                value={bottomStudentName}
+                                onChange={(e) => setBottomStudentName(e.target.value)}
+                                placeholder={isCompactFio ? 'ФИО...' : 'Введите ФИО студента...'}
+                                style={{
+                                  backgroundColor: 'var(--bg-surface)',
+                                  borderColor: 'var(--border-strong)',
+                                  color: 'var(--text-primary)',
+                                }}
+                                className="flex-1 min-w-0 px-2.5 sm:px-3 py-2 rounded-xl border text-xs sm:text-sm focus:outline-none"
+                              />
+                              <button
+                                type="submit"
+                                title="Добавить студента"
+                                style={{
+                                  backgroundColor: 'var(--accent)',
+                                  color: 'var(--accent-text)',
+                                }}
+                                className="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold shrink-0 transition-colors cursor-pointer"
+                              >
+                                {isCompactFio ? '+' : '+ Добавить'}
+                              </button>
+                            </form>
+                          </td>
+                          <td
+                            colSpan={26}
+                            style={{ color: 'var(--text-muted)' }}
+                            className="px-4 py-3 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span>
+                                Нажмите{' '}
+                                <kbd
+                                  style={{
+                                    backgroundColor: 'var(--bg-surface)',
+                                    borderColor: 'var(--border-strong)',
+                                  }}
+                                  className="px-1.5 py-0.5 border rounded text-[11px] font-mono"
+                                >
+                                  Enter
+                                </kbd>
+                                , чтобы быстро добавить студента в список
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setShowBulkStudentsModal(true)}
+                                style={{ color: 'var(--text-secondary)' }}
+                                className="text-xs font-semibold hover:underline cursor-pointer"
+                              >
+                                Вставить сразу несколько строк →
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* ВКЛАДКА 2: СВОДНАЯ ВЕДОМОСТЬ */
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-soft)',
+                    }}
+                    className="border rounded-2xl p-4 flex items-center justify-between"
+                  >
+                    <div>
+                      <p style={{ color: 'var(--text-muted)' }} className="text-xs font-medium">
+                        Неуважительные пропуски (Н)
+                      </p>
+                      <p
+                        style={{ color: 'var(--absent-n-text)' }}
+                        className="text-2xl font-bold mt-1"
+                      >
+                        {stats.groupTotals.n}{' '}
+                        <span
+                          style={{ color: 'var(--text-muted)' }}
+                          className="text-sm font-normal"
+                        >
+                          акад. ч.
+                        </span>
+                      </p>
+                    </div>
+                    <div
+                      style={{
+                        backgroundColor: 'var(--absent-n-bg)',
+                        color: 'var(--absent-n-text)',
+                      }}
+                      className="w-10 h-10 rounded-xl font-bold flex items-center justify-center"
+                    >
+                      Н
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-soft)',
+                    }}
+                    className="border rounded-2xl p-4 flex items-center justify-between"
+                  >
+                    <div>
+                      <p style={{ color: 'var(--text-muted)' }} className="text-xs font-medium">
+                        Пропуски по болезни (Б)
+                      </p>
+                      <p
+                        style={{ color: 'var(--absent-b-text)' }}
+                        className="text-2xl font-bold mt-1"
+                      >
+                        {stats.groupTotals.b}{' '}
+                        <span
+                          style={{ color: 'var(--text-muted)' }}
+                          className="text-sm font-normal"
+                        >
+                          акад. ч.
+                        </span>
+                      </p>
+                    </div>
+                    <div
+                      style={{
+                        backgroundColor: 'var(--absent-b-bg)',
+                        color: 'var(--absent-b-text)',
+                      }}
+                      className="w-10 h-10 rounded-xl font-bold flex items-center justify-center"
+                    >
+                      Б
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-soft)',
+                    }}
+                    className="border rounded-2xl p-4 flex items-center justify-between"
+                  >
+                    <div>
+                      <p style={{ color: 'var(--text-muted)' }} className="text-xs font-medium">
+                        Всего пропущено группой
+                      </p>
+                      <p className="text-2xl font-bold mt-1">
+                        {stats.groupTotals.total}{' '}
+                        <span
+                          style={{ color: 'var(--text-muted)' }}
+                          className="text-sm font-normal"
+                        >
+                          акад. ч.
+                        </span>
+                      </p>
+                    </div>
+                    <div
+                      style={{
+                        backgroundColor: 'var(--bg-subtle)',
+                        color: 'var(--text-secondary)',
+                      }}
+                      className="w-10 h-10 rounded-xl font-bold flex items-center justify-center"
+                    >
+                      Σ
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-strong)',
+                  }}
+                  className="border rounded-2xl shadow-xs"
+                >
+                  <div
+                    style={{
+                      backgroundColor: 'var(--bg-subhead)',
+                      borderColor: 'var(--border-soft)',
+                    }}
+                    className="px-4 py-3 border-b rounded-t-2xl flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span
+                      style={{ color: 'var(--text-secondary)' }}
+                      className="text-xs font-medium"
+                    >
+                      Автоматический подсчет по всем {totalWeeksCount} неделям (1 пропуск = 2 акад. часа). Кликните на неделю для перехода.
+                    </span>
+                    <div className="flex items-center gap-3 text-xs font-semibold">
+                      <span style={{ color: 'var(--absent-n-text)' }}>Н — Неуважительная</span>
+                      <span style={{ color: 'var(--absent-b-text)' }}>Б — Болезнь</span>
+                    </div>
+                  </div>
+
+                  <div className="table-scroll-area rounded-b-2xl">
+                    <table className="w-full border-separate border-spacing-0 text-left">
+                      <thead className="sticky-thead">
+                        <tr>
+                          <th
+                            rowSpan={2}
+                            style={{
+                              ...fioStickyColStyle,
+                              backgroundColor: 'var(--bg-head)',
+                              color: 'var(--text-secondary)',
+                            }}
+                            className="sticky-left-header px-2.5 sm:px-4 py-3 text-xs font-bold uppercase tracking-wider divider-section-right head-border-bottom"
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="truncate">
+                                {isCompactFio ? '№ / ФИО' : '№ / ФИО студента'}
+                              </span>
+                            </div>
+                          </th>
+
+                          {weeks.map((w, wIdx) => {
+                            const isLastWeek = wIdx === weeks.length - 1;
+                            return (
+                              <th
+                                key={w.weekNum}
+                                colSpan={2}
+                                onClick={() => {
+                                  setSelectedWeek(w.weekNum);
+                                  setActiveTab('weekly');
+                                }}
+                                title={`Открыть Неделю ${w.weekNum} (${w.rangeLabel})`}
+                                style={{ backgroundColor: 'var(--bg-head)' }}
+                                className={`px-1.5 py-2 text-center head-border-bottom transition-colors cursor-pointer min-w-[70px] ${
+                                  isLastWeek ? 'divider-section-right' : 'divider-day-right'
+                                }`}
+                              >
+                                <div className="text-xs font-bold">Нед. {w.weekNum}</div>
+                                <div
+                                  style={{ color: 'var(--text-muted)' }}
+                                  className="text-[10px] font-normal"
+                                >
+                                  {w.days[0].dateNumeric}
+                                </div>
+                              </th>
+                            );
+                          })}
+
+                          <th
+                            rowSpan={2}
+                            style={{
+                              backgroundColor: 'var(--absent-n-bg)',
+                              color: 'var(--absent-n-text)',
+                            }}
+                            className="px-3 py-2 text-center text-xs font-bold divider-pair-right head-border-bottom min-w-[84px]"
+                          >
+                            Всего Н
+                            <span
+                              style={{ color: 'var(--text-muted)' }}
+                              className="block text-[10px] font-normal"
+                            >
+                              (часы)
+                            </span>
+                          </th>
+                          <th
+                            rowSpan={2}
+                            style={{
+                              backgroundColor: 'var(--absent-b-bg)',
+                              color: 'var(--absent-b-text)',
+                            }}
+                            className="px-3 py-2 text-center text-xs font-bold divider-pair-right head-border-bottom min-w-[84px]"
+                          >
+                            Всего Б
+                            <span
+                              style={{ color: 'var(--text-muted)' }}
+                              className="block text-[10px] font-normal"
+                            >
+                              (часы)
+                            </span>
+                          </th>
+                          <th
+                            rowSpan={2}
+                            style={{ backgroundColor: 'var(--bg-sum-sem)' }}
+                            className="px-3 py-2 text-center text-xs font-bold head-border-bottom min-w-[90px]"
+                          >
+                            Итого
+                            <span
+                              style={{ color: 'var(--text-muted)' }}
+                              className="block text-[10px] font-normal"
+                            >
+                              (часы)
+                            </span>
+                          </th>
+                        </tr>
+
+                        <tr>
+                          {weeks.map((w, wIdx) => {
+                            const isLastWeek = wIdx === weeks.length - 1;
+                            return (
+                              <React.Fragment key={`sub_${w.weekNum}`}>
+                                <th
+                                  style={{
+                                    backgroundColor: 'var(--bg-subhead)',
+                                    color: 'var(--absent-n-text)',
+                                  }}
+                                  className="py-1 px-1 text-center text-[10px] font-bold divider-pair-right head-border-bottom min-w-[35px]"
+                                >
+                                  Н
+                                </th>
+                                <th
+                                  style={{
+                                    backgroundColor: 'var(--bg-subhead)',
+                                    color: 'var(--absent-b-text)',
+                                  }}
+                                  className={`py-1 px-1 text-center text-[10px] font-bold head-border-bottom min-w-[35px] ${
+                                    isLastWeek ? 'divider-section-right' : 'divider-day-right'
+                                  }`}
+                                >
+                                  Б
+                                </th>
+                              </React.Fragment>
+                            );
+                          })}
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {filteredStudents.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={weeks.length * 2 + 4}
+                              style={{ color: 'var(--text-muted)' }}
+                              className="py-12 px-6 text-center text-sm"
+                            >
+                              Список студентов пока пуст. Добавьте студентов во вкладке «Журнал по неделям».
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredStudents.map((student, idx) => {
+                            const sStat = stats.byStudent[student.id];
+                            return (
+                              <tr key={student.id} className="transition-colors group">
+                                <td
+                                  style={{
+                                    ...fioStickyColStyle,
+                                    backgroundColor: 'var(--bg-surface)',
+                                  }}
+                                  className="sticky-left px-2.5 sm:px-4 py-3 divider-section-right cell-border-bottom text-xs sm:text-sm font-medium whitespace-nowrap overflow-hidden"
+                                >
+                                  <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                                    <span
+                                      style={{ color: 'var(--text-faint)' }}
+                                      className="text-[11px] sm:text-xs font-semibold w-4 sm:w-5 text-right shrink-0"
+                                    >
+                                      {idx + 1}.
+                                    </span>
+                                    <span className="truncate block min-w-0" title={student.name}>
+                                      {student.name}
+                                    </span>
+                                  </div>
+                                </td>
+
+                                {weeks.map((w, wIdx) => {
+                                  const isLastWeek = wIdx === weeks.length - 1;
+                                  const wd = sStat?.weeks[w.weekNum] || { n: 0, b: 0 };
+                                  return (
+                                    <React.Fragment key={`w_${student.id}_${w.weekNum}`}>
+                                      <td
+                                        style={
+                                          wd.n > 0
+                                            ? {
+                                                backgroundColor: 'var(--absent-n-bg)',
+                                                color: 'var(--absent-n-text)',
+                                              }
+                                            : { color: 'var(--empty-dash)' }
+                                        }
+                                        className={`py-2.5 px-1 text-center text-xs divider-pair-right cell-border-bottom ${
+                                          wd.n > 0 ? 'font-bold' : ''
+                                        }`}
+                                      >
+                                        {wd.n > 0 ? wd.n : '0'}
+                                      </td>
+                                      <td
+                                        style={
+                                          wd.b > 0
+                                            ? {
+                                                backgroundColor: 'var(--absent-b-bg)',
+                                                color: 'var(--absent-b-text)',
+                                              }
+                                            : { color: 'var(--empty-dash)' }
+                                        }
+                                        className={`py-2.5 px-1 text-center text-xs cell-border-bottom ${
+                                          isLastWeek ? 'divider-section-right' : 'divider-day-right'
+                                        } ${wd.b > 0 ? 'font-bold' : ''}`}
+                                      >
+                                        {wd.b > 0 ? wd.b : '0'}
+                                      </td>
+                                    </React.Fragment>
+                                  );
+                                })}
+
+                                <td
+                                  style={{
+                                    backgroundColor: 'var(--absent-n-bg)',
+                                    color: 'var(--absent-n-text)',
+                                  }}
+                                  className="px-3 py-2 text-center divider-pair-right cell-border-bottom font-bold text-xs"
+                                >
+                                  {sStat?.semN || 0}
+                                </td>
+                                <td
+                                  style={{
+                                    backgroundColor: 'var(--absent-b-bg)',
+                                    color: 'var(--absent-b-text)',
+                                  }}
+                                  className="px-3 py-2 text-center divider-pair-right cell-border-bottom font-bold text-xs"
+                                >
+                                  {sStat?.semB || 0}
+                                </td>
+                                <td
+                                  style={{ backgroundColor: 'var(--bg-cell-sum-sem)' }}
+                                  className="px-3 py-2 text-center cell-border-bottom font-bold text-sm"
+                                >
+                                  {sStat?.semTotal || 0} ч.
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* МОДАЛЬНОЕ ОКНО ЭКСПОРТА DOCX И PDF */}
+          {showExportModal && (
+            <div
+              onClick={(e) => e.target === e.currentTarget && setShowExportModal(false)}
+              style={{ backgroundColor: 'var(--overlay-bg)' }}
+              className="fixed inset-0 z-50 backdrop-blur-xs flex items-center justify-center p-4"
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-soft)',
+                }}
+                className="border rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-lg font-bold">Экспорт журнала в DOCX и PDF</h3>
+                    <p style={{ color: 'var(--text-muted)' }} className="text-xs mt-0.5">
+                      По форме официального журнала (в конце автоматически добавляется сводная ведомость за весь семестр)
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setShowExportModal(false)}
+                    style={{ color: 'var(--text-muted)' }}
+                    className="p-1.5 rounded-xl cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Фамилия и инициалы старосты */}
+                <div>
+                  <label
+                    style={{ color: 'var(--text-secondary)' }}
+                    className="block text-xs font-semibold mb-1.5"
+                  >
+                    Фамилия и инициалы старосты группы
+                  </label>
+                  <input
+                    type="text"
+                    value={activeSemester.starostaName || ''}
+                    onChange={(e) => updateActiveSemester({ starostaName: e.target.value })}
+                    placeholder="Например: Иванов И.И."
+                    style={{
+                      backgroundColor: 'var(--bg-subhead)',
+                      borderColor: 'var(--border-soft)',
+                      color: 'var(--text-primary)',
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none"
+                  />
+                </div>
+
+                {/* Выбор периода экспорта */}
+                <div>
+                  <label
+                    style={{ color: 'var(--text-secondary)' }}
+                    className="block text-xs font-semibold mb-1.5"
+                  >
+                    Период экспорта
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: 'month', label: 'За месяц' },
+                      { id: 'weeks', label: 'За недели' },
+                      { id: 'semester', label: 'Весь семестр' },
+                    ].map((opt) => {
+                      const active = exportPeriodMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setExportPeriodMode(opt.id)}
+                          style={
+                            active
+                              ? { backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }
+                              : {
+                                  backgroundColor: 'var(--bg-subhead)',
+                                  color: 'var(--text-secondary)',
+                                  borderColor: 'var(--border-soft)',
+                                }
+                          }
+                          className="py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer"
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {exportPeriodMode === 'month' && (
+                  <div>
+                    <label
+                      style={{ color: 'var(--text-secondary)' }}
+                      className="block text-xs font-semibold mb-1.5"
+                    >
+                      Выберите месяц
+                    </label>
+                    <select
+                      value={exportMonthKey}
+                      onChange={(e) => setExportMonthKey(e.target.value)}
+                      style={{
+                        backgroundColor: 'var(--bg-subhead)',
+                        borderColor: 'var(--border-soft)',
+                        color: 'var(--text-primary)',
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl border text-sm"
+                    >
+                      {availableMonths.map((m) => (
+                        <option key={m.key} value={m.key}>
+                          {m.label} (недели: {m.weekNums.join(', ')})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {exportPeriodMode === 'weeks' && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        style={{ color: 'var(--text-secondary)' }}
+                        className="block text-xs font-semibold mb-1.5"
+                      >
+                        С недели №
+                      </label>
+                      <select
+                        value={exportWeekFrom}
+                        onChange={(e) => setExportWeekFrom(Number(e.target.value))}
+                        style={{
+                          backgroundColor: 'var(--bg-subhead)',
+                          borderColor: 'var(--border-soft)',
+                          color: 'var(--text-primary)',
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border text-sm"
+                      >
+                        {weeks.map((w) => (
+                          <option key={w.weekNum} value={w.weekNum}>
+                            Неделя {w.weekNum} ({w.rangeLabel})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        style={{ color: 'var(--text-secondary)' }}
+                        className="block text-xs font-semibold mb-1.5"
+                      >
+                        По неделю №
+                      </label>
+                      <select
+                        value={exportWeekTo}
+                        onChange={(e) => setExportWeekTo(Number(e.target.value))}
+                        style={{
+                          backgroundColor: 'var(--bg-subhead)',
+                          borderColor: 'var(--border-soft)',
+                          color: 'var(--text-primary)',
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border text-sm"
+                      >
+                        {weeks.map((w) => (
+                          <option key={w.weekNum} value={w.weekNum}>
+                            Неделя {w.weekNum} ({w.rangeLabel})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-subhead)',
+                    borderColor: 'var(--border-soft)',
+                    color: 'var(--text-secondary)',
+                  }}
+                  className="p-3 rounded-2xl border text-xs space-y-1"
+                >
+                  <div>
+                    • Выбрано еженедельных листов: <strong>{selectedWeeksForExport.length}</strong> +{' '}
+                    <strong>1 лист сводной ведомости за семестр</strong>
+                  </div>
+                  <div>
+                    • Названия пар сокращаются максимально (например: <strong>ПФ 1ия</strong>, <strong>ПУиПК №ия</strong>) по нижнему краю ячейки.
+                  </div>
+                  <div>
+                    • В сводной ведомости ячейки делятся по диагонали без заливки (уваж. / неуваж., 0 если пропусков нет).
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowExportModal(false)}
+                    style={{
+                      backgroundColor: 'var(--bg-subtle)',
+                      color: 'var(--text-secondary)',
+                    }}
+                    className="px-4 py-2.5 rounded-xl text-sm font-medium cursor-pointer"
+                  >
+                    Закрыть
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExporting}
+                    onClick={handleDownloadDocx}
+                    style={{
+                      backgroundColor: 'var(--accent)',
+                      color: 'var(--accent-text)',
+                    }}
+                    className="px-4 py-2.5 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {isExporting ? 'Формирование...' : '📝 Скачать DOCX'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExporting}
+                    onClick={handleDownloadPdf}
+                    style={{
+                      backgroundColor: 'var(--bg-subtle)',
+                      color: 'var(--text-primary)',
+                      borderColor: 'var(--border-strong)',
+                    }}
+                    className="px-4 py-2.5 rounded-xl border text-sm font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {isExporting ? 'Формирование...' : '📕 Скачать PDF'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* МОДАЛЬНОЕ ОКНО ВХОДА ЧЕРЕЗ GOOGLE */}
+          {showGoogleModal && (
+            <div
+              onClick={(e) => e.target === e.currentTarget && setShowGoogleModal(false)}
+              style={{ backgroundColor: 'var(--overlay-bg)' }}
+              className="fixed inset-0 z-50 backdrop-blur-xs flex items-center justify-center p-4"
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-soft)',
+                }}
+                className="border rounded-3xl max-w-md w-full p-7 shadow-2xl"
+              >
+                <div className="flex items-center justify-between mb-5">
+                  <div className="flex items-center gap-2.5">
+                    <h3 className="text-lg font-bold">Вход через Google аккаунт</h3>
+                  </div>
+                  <button
+                    onClick={() => setShowGoogleModal(false)}
+                    style={{ color: 'var(--text-muted)' }}
+                    className="p-1.5 rounded-xl cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <form onSubmit={handleGoogleLogin} className="space-y-4">
+                  <p style={{ color: 'var(--text-secondary)' }} className="text-sm">
+                    Откроется защищённое окно Google. Выберите аккаунт, к которому нужно привязать журнал.
+                  </p>
+
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={migrateDataInput}
+                      onChange={(e) => setMigrateDataInput(e.target.checked)}
+                      className="w-4 h-4 rounded"
+                    />
+                    <span style={{ color: 'var(--text-secondary)' }} className="text-xs">
+                      Перенести текущие таблицы в этот аккаунт
+                    </span>
+                  </label>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowGoogleModal(false)}
+                      style={{
+                        backgroundColor: 'var(--bg-subtle)',
+                        color: 'var(--text-secondary)',
+                      }}
+                      className="px-4 py-2.5 rounded-xl text-sm font-medium cursor-pointer"
+                    >
+                      Отмена
+                    </button>
+                    <button
+                      type="submit"
+                      style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+                      className="px-5 py-2.5 rounded-xl text-sm font-medium cursor-pointer"
+                    >
+                      Продолжить с Google
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* МОДАЛЬНОЕ ОКНО СОЗДАНИЯ СЕМЕСТРА */}
+          {showNewSemModal && (
+            <div
+              onClick={(e) => e.target === e.currentTarget && setShowNewSemModal(false)}
+              style={{ backgroundColor: 'var(--overlay-bg)' }}
+              className="fixed inset-0 z-50 backdrop-blur-xs flex items-center justify-center p-4"
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-soft)',
+                }}
+                className="border rounded-3xl max-w-md w-full p-6 shadow-2xl"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-bold">Новый семестр</h3>
+                  <button
+                    onClick={() => setShowNewSemModal(false)}
+                    style={{ color: 'var(--text-muted)' }}
+                    className="p-1.5 rounded-xl cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <form onSubmit={handleCreateSemester} className="space-y-4">
+                  <div>
+                    <label
+                      style={{ color: 'var(--text-secondary)' }}
+                      className="block text-xs font-semibold mb-1.5"
+                    >
+                      Семестр
+                    </label>
+                    <select
+                      value={newSemType}
+                      onChange={(e) => setNewSemType(e.target.value)}
+                      style={{
+                        backgroundColor: 'var(--bg-subhead)',
+                        borderColor: 'var(--border-soft)',
+                        color: 'var(--text-primary)',
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl border text-sm"
+                    >
+                      <option value="Осенний семестр">Осенний семестр</option>
+                      <option value="Весенний семестр">Весенний семестр</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        style={{ color: 'var(--text-secondary)' }}
+                        className="block text-xs font-semibold mb-1.5"
+                      >
+                        Учебный год
+                      </label>
+                      <input
+                        type="text"
+                        value={newSemYear}
+                        onChange={(e) => setNewSemYear(e.target.value)}
+                        placeholder="2026/2027"
+                        style={{
+                          backgroundColor: 'var(--bg-subhead)',
+                          borderColor: 'var(--border-soft)',
+                          color: 'var(--text-primary)',
+                        }}
+                        className="w-full px-3.5 py-2 rounded-xl border text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        style={{ color: 'var(--text-secondary)' }}
+                        className="block text-xs font-semibold mb-1.5"
+                      >
+                        Количество недель
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="35"
+                        value={newSemWeeksCount}
+                        onChange={(e) => setNewSemWeeksCount(Number(e.target.value))}
+                        style={{
+                          backgroundColor: 'var(--bg-subhead)',
+                          borderColor: 'var(--border-soft)',
+                          color: 'var(--text-primary)',
+                        }}
+                        className="w-full px-3.5 py-2 rounded-xl border text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        style={{ color: 'var(--text-secondary)' }}
+                        className="block text-xs font-semibold mb-1.5"
+                      >
+                        Дата начала
+                      </label>
+                      <input
+                        type="date"
+                        value={newSemStart}
+                        onChange={(e) => setNewSemStart(e.target.value)}
+                        style={{
+                          backgroundColor: 'var(--bg-subhead)',
+                          borderColor: 'var(--border-soft)',
+                          color: 'var(--text-primary)',
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        style={{ color: 'var(--text-secondary)' }}
+                        className="block text-xs font-semibold mb-1.5"
+                      >
+                        Дата окончания
+                      </label>
+                      <input
+                        type="date"
+                        value={newSemEnd}
+                        onChange={(e) => setNewSemEnd(e.target.value)}
+                        style={{
+                          backgroundColor: 'var(--bg-subhead)',
+                          borderColor: 'var(--border-soft)',
+                          color: 'var(--text-primary)',
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <label
+                    style={{
+                      backgroundColor: 'var(--bg-subhead)',
+                      borderColor: 'var(--border-soft)',
+                    }}
+                    className="flex items-center gap-2.5 p-3 rounded-2xl border cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={newSemCopyStudents}
+                      onChange={(e) => setNewSemCopyStudents(e.target.checked)}
+                      className="w-4 h-4 rounded"
+                    />
+                    <span className="text-xs font-medium">
+                      Скопировать список студентов ({(activeSemester.students || []).length} чел.)
+                    </span>
+                  </label>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowNewSemModal(false)}
+                      style={{
+                        backgroundColor: 'var(--bg-subtle)',
+                        color: 'var(--text-secondary)',
+                      }}
+                      className="px-4 py-2.5 rounded-xl text-sm font-medium cursor-pointer"
+                    >
+                      Отмена
+                    </button>
+                    <button
+                      type="submit"
+                      style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+                      className="px-5 py-2.5 rounded-xl text-sm font-medium cursor-pointer"
+                    >
+                      Создать
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* МОДАЛЬНОЕ ОКНО НАСТРОЕК СЕМЕСТРА */}
+          {showSemSettingsModal && (
+            <div
+              onClick={(e) => e.target === e.currentTarget && setShowSemSettingsModal(false)}
+              style={{ backgroundColor: 'var(--overlay-bg)' }}
+              className="fixed inset-0 z-50 backdrop-blur-xs flex items-center justify-center p-4"
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-soft)',
+                }}
+                className="border rounded-3xl max-w-md w-full p-6 shadow-2xl"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-bold">Настройки семестра</h3>
+                  <button
+                    onClick={() => setShowSemSettingsModal(false)}
+                    style={{ color: 'var(--text-muted)' }}
+                    className="p-1.5 rounded-xl cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label
+                      style={{ color: 'var(--text-secondary)' }}
+                      className="block text-xs font-semibold mb-1.5"
+                    >
+                      Семестр
+                    </label>
+                    <select
+                      value={activeSemester.termType}
+                      onChange={(e) => updateActiveSemester({ termType: e.target.value })}
+                      style={{
+                        backgroundColor: 'var(--bg-subhead)',
+                        borderColor: 'var(--border-soft)',
+                        color: 'var(--text-primary)',
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl border text-sm"
+                    >
+                      <option value="Осенний семестр">Осенний семестр</option>
+                      <option value="Весенний семестр">Весенний семестр</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        style={{ color: 'var(--text-secondary)' }}
+                        className="block text-xs font-semibold mb-1.5"
+                      >
+                        Учебный год
+                      </label>
+                      <input
+                        type="text"
+                        value={activeSemester.academicYear}
+                        onChange={(e) => updateActiveSemester({ academicYear: e.target.value })}
+                        style={{
+                          backgroundColor: 'var(--bg-subhead)',
+                          borderColor: 'var(--border-soft)',
+                          color: 'var(--text-primary)',
+                        }}
+                        className="w-full px-3.5 py-2 rounded-xl border text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        style={{ color: 'var(--text-secondary)' }}
+                        className="block text-xs font-semibold mb-1.5"
+                      >
+                        Учебных недель
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="35"
+                        value={totalWeeksCount}
+                        onChange={(e) =>
+                          updateActiveSemester({
+                            weeksCount: Math.max(1, Math.min(35, Number(e.target.value) || DEFAULT_WEEKS)),
+                          })
+                        }
+                        style={{
+                          backgroundColor: 'var(--bg-subhead)',
+                          borderColor: 'var(--border-soft)',
+                          color: 'var(--text-primary)',
+                        }}
+                        className="w-full px-3.5 py-2 rounded-xl border text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        style={{ color: 'var(--text-secondary)' }}
+                        className="block text-xs font-semibold mb-1.5"
+                      >
+                        Дата начала
+                      </label>
+                      <input
+                        type="date"
+                        value={activeSemester.startDate}
+                        onChange={(e) => updateActiveSemester({ startDate: e.target.value })}
+                        style={{
+                          backgroundColor: 'var(--bg-subhead)',
+                          borderColor: 'var(--border-soft)',
+                          color: 'var(--text-primary)',
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        style={{ color: 'var(--text-secondary)' }}
+                        className="block text-xs font-semibold mb-1.5"
+                      >
+                        Дата окончания
+                      </label>
+                      <input
+                        type="date"
+                        value={activeSemester.endDate}
+                        onChange={(e) => updateActiveSemester({ endDate: e.target.value })}
+                        style={{
+                          backgroundColor: 'var(--bg-subhead)',
+                          borderColor: 'var(--border-soft)',
+                          color: 'var(--text-primary)',
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div
+                    style={{ borderColor: 'var(--border-soft)' }}
+                    className="flex items-center justify-between pt-3 border-t"
+                  >
+                    {data.semesters.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={handleDeleteSemester}
+                        style={{ color: 'var(--absent-n-text)' }}
+                        className="text-xs font-semibold hover:underline cursor-pointer"
+                      >
+                        Удалить семестр
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSemSettingsModal(false);
+                        notify('Настройки семестра сохранены');
+                      }}
+                      style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+                      className="px-5 py-2 rounded-xl text-sm font-medium cursor-pointer"
+                    >
+                      Готово
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* МОДАЛЬНОЕ ОКНО МАССОВОГО ВВОДА СТУДЕНТОВ */}
+          {showBulkStudentsModal && (
+            <div
+              onClick={(e) => e.target === e.currentTarget && setShowBulkStudentsModal(false)}
+              style={{ backgroundColor: 'var(--overlay-bg)' }}
+              className="fixed inset-0 z-50 backdrop-blur-xs flex items-center justify-center p-4"
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-soft)',
+                }}
+                className="border rounded-3xl max-w-lg w-full p-6 shadow-2xl"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-bold">Добавить студентов списком</h3>
+                  <button
+                    onClick={() => setShowBulkStudentsModal(false)}
+                    style={{ color: 'var(--text-muted)' }}
+                    className="p-1.5 rounded-xl cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <textarea
+                  rows={8}
+                  value={bulkStudentsText}
+                  onChange={(e) => setBulkStudentsText(e.target.value)}
+                  placeholder={'Фамилия Имя Отчество\nФамилия Имя Отчество\nФамилия Имя Отчество'}
+                  style={{
+                    backgroundColor: 'var(--bg-subhead)',
+                    borderColor: 'var(--border-soft)',
+                    color: 'var(--text-primary)',
+                  }}
+                  className="w-full p-3.5 rounded-2xl border text-sm focus:outline-none mb-4"
+                />
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowBulkStudentsModal(false)}
+                    style={{
+                      backgroundColor: 'var(--bg-subtle)',
+                      color: 'var(--text-secondary)',
+                    }}
+                    className="px-4 py-2.5 rounded-xl text-sm font-medium cursor-pointer"
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBulkAddStudents}
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+                    className="px-5 py-2.5 rounded-xl text-sm font-medium cursor-pointer"
+                  >
+                    Добавить в журнал
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* РЕДАКТИРОВАНИЕ СТУДЕНТА */}
+          {editingStudent && (
+            <div
+              onClick={(e) => e.target === e.currentTarget && setEditingStudent(null)}
+              style={{ backgroundColor: 'var(--overlay-bg)' }}
+              className="fixed inset-0 z-50 backdrop-blur-xs flex items-center justify-center p-4"
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-soft)',
+                }}
+                className="border rounded-3xl max-w-md w-full p-6 shadow-2xl"
+              >
+                <h3 className="text-base font-bold mb-3">Редактировать ФИО студента</h3>
+                <input
+                  type="text"
+                  value={editingStudent.name}
+                  onChange={(e) =>
+                    setEditingStudent((prev) => ({ ...prev, name: e.target.value }))
+                  }
+                  onKeyDown={(e) => e.key === 'Enter' && handleSaveEditStudent()}
+                  style={{
+                    backgroundColor: 'var(--bg-subhead)',
+                    borderColor: 'var(--border-soft)',
+                    color: 'var(--text-primary)',
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none mb-5"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingStudent(null)}
+                    style={{
+                      backgroundColor: 'var(--bg-subtle)',
+                      color: 'var(--text-secondary)',
+                    }}
+                    className="px-4 py-2 rounded-xl text-sm font-medium cursor-pointer"
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveEditStudent}
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+                    className="px-4 py-2 rounded-xl text-sm font-medium cursor-pointer"
+                  >
+                    Сохранить
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ПОДТВЕРЖДЕНИЕ УДАЛЕНИЯ СТУДЕНТА */}
+          {confirmDeleteStudentId && (
+            <div
+              onClick={(e) => e.target === e.currentTarget && setConfirmDeleteStudentId(null)}
+              style={{ backgroundColor: 'var(--overlay-bg)' }}
+              className="fixed inset-0 z-50 backdrop-blur-xs flex items-center justify-center p-4"
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-soft)',
+                }}
+                className="border rounded-3xl max-w-sm w-full p-6 shadow-2xl"
+              >
+                <h3 className="text-base font-bold mb-2">Удалить студента?</h3>
+                <p style={{ color: 'var(--text-muted)' }} className="text-sm mb-6">
+                  Выбранный студент будет удален из списка текущего семестра.
+                </p>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteStudentId(null)}
+                    style={{
+                      backgroundColor: 'var(--bg-subtle)',
+                      color: 'var(--text-secondary)',
+                    }}
+                    className="px-4 py-2 rounded-xl text-sm font-medium cursor-pointer"
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmDeleteStudent}
+                    className="px-4 py-2 rounded-xl bg-[#B83227] text-white text-sm font-medium hover:bg-[#9E281E] cursor-pointer"
+                  >
+                    Удалить
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* МОДАЛЬНОЕ ОКНО ИМПОРТА .ICS */}
+          {pendingICS && (
+            <div
+              onClick={(e) => e.target === e.currentTarget && setPendingICS(null)}
+              style={{ backgroundColor: 'var(--overlay-bg)' }}
+              className="fixed inset-0 z-50 backdrop-blur-xs flex items-center justify-center p-4"
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-soft)',
+                }}
+                className="border rounded-3xl max-w-xl w-full p-6 shadow-2xl max-h-[90vh] flex flex-col"
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <h3 className="text-lg font-bold">Импорт расписания из .ics</h3>
+                    <p style={{ color: 'var(--text-muted)' }} className="text-xs">
+                      Файл: <strong>{pendingICS.fileName}</strong> • Событий в файле:{' '}
+                      {pendingICS.events.length}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setPendingICS(null)}
+                    style={{ color: 'var(--text-muted)' }}
+                    className="p-1.5 rounded-xl cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor: 'var(--absent-b-bg)',
+                    borderColor: 'var(--absent-b-border)',
+                    color: 'var(--absent-b-text)',
+                  }}
+                  className="p-3 rounded-2xl border text-xs mb-3"
+                >
+                  Пары импортируются по датам с 1-й колонки каждого дня. Пустые слоты дня остаются пустыми без знаков.
+                </div>
+
+                <div
+                  style={{ borderColor: 'var(--border-soft)' }}
+                  className="overflow-y-auto border rounded-2xl divide-y flex-1"
+                >
+                  {pendingICS.events.slice(0, 12).map((ev, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-soft)',
+                      }}
+                      className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold truncate">{ev.summary}</div>
+                        <div style={{ color: 'var(--text-muted)' }}>
+                          {ev.rrule?.FREQ === 'WEEKLY'
+                            ? `Повтор каждые ${ev.rrule.INTERVAL || 1} нед.`
+                            : `Дата: ${formatRuDateNumeric(ev.startObj)}`}{' '}
+                          • Длительность: {ev.durationMinutes} мин.
+                        </div>
+                      </div>
+                      <span
+                        style={{
+                          backgroundColor: 'var(--bg-subtle)',
+                          color: 'var(--text-primary)',
+                        }}
+                        className="px-2.5 py-1 rounded-lg font-bold shrink-0"
+                      >
+                        {ev.slotsCount > 1 ? `${ev.slotsCount} пары подряд` : '1 пара'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div
+                  style={{ borderColor: 'var(--border-soft)' }}
+                  className="flex justify-end gap-2 pt-4 mt-4 border-t"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setPendingICS(null)}
+                    style={{
+                      backgroundColor: 'var(--bg-subtle)',
+                      color: 'var(--text-secondary)',
+                    }}
+                    className="px-4 py-2.5 rounded-xl text-sm font-medium cursor-pointer"
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleApplyICS}
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+                    className="px-5 py-2.5 rounded-xl text-sm font-medium cursor-pointer"
+                  >
+                    Применить расписание
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const rootEl = ReactDOM.createRoot(document.getElementById('root'));
+    rootEl.render(<App />);
+  </script>
+</body>
+</html>
