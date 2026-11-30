@@ -587,37 +587,38 @@
       { id: 'dark', label: 'Темная', dot: '#3B82F6' },
     ];
 
-    // Максимальное сокращение названий предметов:
-    // "практическая фонетика 1ия" -> "ПФ 1ия"
-    // "практикум по устной..." -> "ПУиПК №ия" (или конкретный номер/язык, если указан)
+    // Сокращение названий предметов:
+    // "первый иностранный язык" -> "1ИЯ"
+    // "второй иностранный язык" -> "2ИЯ"
+    // Убраны сокращения "ВИЯ", "ПИЯ", "№ИЯ"
     function abbreviateSubjectName(rawName, maxLen = 14) {
       const clean = String(rawName || '').replace(/\s+/g, ' ').trim();
       if (!clean) return '';
 
       const lower = clean.toLowerCase();
 
-      // Извлекаем номер/обозначение иностранного языка или дисциплины.
-      // Сначала проверяем составное обозначение «1/2 ИЯ», чтобы оно
-      // не распознавалось как «2 ИЯ» и не превращалось в «№ия» или «ВИ/ПИ».
+      // Определяем обозначение иностранного языка
       let langTag = '';
-      const combinedLangMatch = clean.match(/1\s*\/\s*2\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
-      const numLangMatch = clean.match(/([1-9])\s*(?:[-–]?\s*й)?\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
-      // Старые варианты обозначения в расписании («№ия» и «ВИ/ПИ»)
-      // приводим к единому виду «1/2 ИЯ».
-      const sharedLangAlias = /№\s*ия|ви\s*\/\s*пи/i.test(clean);
-      if (combinedLangMatch || sharedLangAlias) {
+      if (/перв\w*\s+иностранн\w*\s+язык\w*/i.test(lower) || /(?:^|\s)1\s*(?:[-–]?\s*й)?\s*(?:ия|и\.?\s*я\.?)(?:\s|$)/i.test(lower)) {
+        langTag = '1ИЯ';
+      } else if (/втор\w*\s+иностранн\w*\s+язык\w*/i.test(lower) || /(?:^|\s)2\s*(?:[-–]?\s*й)?\s*(?:ия|и\.?\s*я\.?)(?:\s|$)/i.test(lower)) {
+        langTag = '2ИЯ';
+      } else if (/1\s*\/\s*2\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i.test(lower)) {
         langTag = '1/2 ИЯ';
-      } else if (numLangMatch) {
-        langTag = `${numLangMatch[1]}ия`;
-      } else if (/(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i.test(clean)) {
-        langTag = 'ия';
+      } else {
+        const numLangMatch = clean.match(/([3-9])\s*(?:[-–]?\s*й)?\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
+        if (numLangMatch) {
+          langTag = `${numLangMatch[1]}ИЯ`;
+        } else if (/(?:^|\s)(?:ия|и\.?\s*я\.?)(?:\s|$)|иностранн\w*\s+язык\w*/i.test(lower)) {
+          langTag = 'ИЯ';
+        }
       }
 
       if (/практическ\w*\s+фонетик\w*/i.test(lower)) {
         return langTag ? `ПФ ${langTag}` : 'ПФ';
       }
       if (/практикум\s+по\s+устн\w*/i.test(lower) || /устн\w*\s+(?:реч\w*|коммуникац\w*|перевод\w*)/i.test(lower)) {
-        return `ПУиПК ${langTag || '№ия'}`;
+        return langTag ? `ПУиПК ${langTag}` : 'ПУиПК';
       }
       if (/практическ\w*\s+грамматик\w*/i.test(lower)) {
         return langTag ? `ПГ ${langTag}` : 'ПГ';
@@ -648,6 +649,10 @@
       }
       if (/психолог\w*/i.test(lower)) {
         return 'Психол.';
+      }
+
+      if (langTag && /^((?:перв\w*|втор\w*)\s+)?иностранн\w*\s+язык\w*$/i.test(lower)) {
+        return langTag;
       }
 
       // Общее сокращение многословных названий в аббревиатуру заглавных букв (если слов >= 2)
@@ -989,9 +994,6 @@
       };
     }
 
-
-    // Индекс отметок строится один раз для объекта attendance,
-    // чтобы не перебирать все записи заново для каждого студента и недели.
     const attendanceWeekIndexCache = new WeakMap();
 
     function getAttendanceWeekIndex(attendance) {
@@ -1015,8 +1017,6 @@
       return index;
     }
 
-    // Показываем часы за неделю, если неделя уже закончилась
-    // или в ней есть хотя бы одна явно внесённая отметка посещаемости.
     function shouldShowWeekSummary(semester, studentId, week) {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -1035,7 +1035,6 @@
       return m1 === m2 ? m1 : `${m1} — ${m2}`;
     }
 
-    // SVG-отрисовка вертикального текста с выравниванием по нижнему краю (надёжно для PDF / html2canvas)
     function renderPdfVerticalSvg(shortSubj, escapeHtml) {
       if (!shortSubj) return '';
       const safe = escapeHtml(shortSubj);
@@ -1048,7 +1047,6 @@
       `;
     }
 
-    // Генерация HTML для PDF (без закраски сводной таблицы, тонкие линии, корректные вертикальные сокращённые названия пар)
     function buildJournalPrintHTML(semester, allWeeks, selectedWeeksList, stats, starostaName) {
       const students = semester.students || [];
       const rowCount = Math.max(20, students.length);
@@ -1169,7 +1167,6 @@
         })
         .join('');
 
-      // Обязательный финальный лист: IV. Сводная ведомость без заливки, с диагональным делением каждой ячейки
       const totalWeeks = allWeeks.length;
       const weekNumHeaders = allWeeks
         .map((w) => `<th class="sum-week-num">${w.weekNum}</th>`)
@@ -1503,11 +1500,6 @@
       `;
     }
 
-    // Генерация .docx:
-    // - точные размеры страницы из вашего образца (22780 x 16820 dxa), поля 450 dxa, чтобы лист влезал целиком
-    // - тонкие линии (size: 2), фиксированная ширина колонок (суммарно 21540 dxa)
-    // - максимально сокращённые названия пар вертикально по нижнему краю (btLr + LEFT)
-    // - итоговая сводная таблица без заливки, с диагональным делением ячеек (tr2bl)
     async function generateJournalDocxBlob(semester, allWeeks, selectedWeeksList, stats, starostaName) {
       const docxLib = window.docx;
       if (!docxLib) {
@@ -1563,7 +1555,6 @@
 
       const sections = [];
 
-      // 3960 + 24 * 600 (14400) + 1380 + 1800 = 21540 dxa (ровно помещается в 22780 - 2*450 = 21880 dxa)
       const colWidthsWeekly = [
         3960,
         ...Array(24).fill(600),
@@ -1881,7 +1872,6 @@
         });
       });
 
-      // Финальный лист: IV. Сводная ведомость (без заливки, суммарная ширина 21540 dxa)
       const totalWeeks = allWeeks.length;
       const weekColWidth = Math.max(540, Math.floor(14400 / totalWeeks));
       const usedWeeksWidth = weekColWidth * totalWeeks;
@@ -2294,7 +2284,6 @@
       const [bottomStudentName, setBottomStudentName] = useState('');
       const [toast, setToast] = useState(null);
 
-      // Модальные окна
       const [showGoogleModal, setShowGoogleModal] = useState(false);
       const [migrateDataInput, setMigrateDataInput] = useState(true);
 
@@ -2312,7 +2301,6 @@
       const [editingStudent, setEditingStudent] = useState(null);
       const [confirmDeleteStudentId, setConfirmDeleteStudentId] = useState(null);
 
-      // Модальное окно экспорта DOCX / PDF
       const [showExportModal, setShowExportModal] = useState(false);
       const [exportPeriodMode, setExportPeriodMode] = useState('month');
       const [exportMonthKey, setExportMonthKey] = useState('');
@@ -2320,7 +2308,6 @@
       const [exportWeekTo, setExportWeekTo] = useState(4);
       const [isExporting, setIsExporting] = useState(false);
 
-      // Импорт .ics
       const [pendingICS, setPendingICS] = useState(null);
       const fileInputRef = useRef(null);
       const bottomInputRef = useRef(null);
@@ -3023,7 +3010,6 @@
             className="hidden"
           />
 
-          {/* Уведомления */}
           {toast && (
             <div
               style={
@@ -3056,7 +3042,6 @@
             style={{ color: 'var(--header-text)' }}
           >
             <div className="max-w-[1560px] mx-auto px-4 sm:px-6 min-h-16 h-auto py-2 flex flex-wrap items-center justify-between gap-3">
-              {/* Логотип */}
               <div className="flex items-center gap-3 shrink-0">
                 <div
                   style={{
@@ -3080,7 +3065,6 @@
                 </div>
               </div>
 
-              {/* Вкладки семестров */}
               <div className="flex items-center gap-1.5 overflow-x-auto py-1 max-w-full">
                 {data.semesters.map((sem) => {
                   const isSelected = sem.id === activeSemester.id;
@@ -3127,7 +3111,6 @@
                 </button>
               </div>
 
-              {/* Выбор темы + Профиль */}
               <div className="flex items-center gap-2.5 shrink-0">
                 <div
                   style={{
@@ -3242,7 +3225,6 @@
 
           {/* ОСНОВНОЙ КОНТЕНТ */}
           <main className="flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
-            {/* ВЕРХНЯЯ ПАНЕЛЬ СЕМЕСТРА И ВКЛАДОК */}
             <div
               style={{
                 backgroundColor: 'var(--bg-surface)',
@@ -3370,7 +3352,6 @@
 
             {activeTab === 'weekly' ? (
               <div className="space-y-4">
-                {/* Навигатор по неделям и легенда */}
                 <div
                   style={{
                     backgroundColor: 'var(--bg-surface)',
@@ -3535,7 +3516,6 @@
                   </div>
                 </div>
 
-                {/* Поиск */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="relative max-w-sm w-full">
                     <input
@@ -3992,7 +3972,6 @@
                         )}
                       </tbody>
 
-                      {/* НИЖНЯЯ СТРОКА ДОБАВЛЕНИЯ СТУДЕНТОВ */}
                       <tfoot style={{ backgroundColor: 'var(--bg-subhead)' }}>
                         <tr>
                           <td
@@ -4463,7 +4442,6 @@
                   </button>
                 </div>
 
-                {/* Фамилия и инициалы старосты */}
                 <div>
                   <label
                     style={{ color: 'var(--text-secondary)' }}
@@ -4485,7 +4463,6 @@
                   />
                 </div>
 
-                {/* Выбор периода экспорта */}
                 <div>
                   <label
                     style={{ color: 'var(--text-secondary)' }}
@@ -4616,7 +4593,7 @@
                     <strong>1 лист сводной ведомости за семестр</strong>
                   </div>
                   <div>
-                    • Названия пар сокращаются максимально (например: <strong>ПФ 1ия</strong>, <strong>ПУиПК №ия</strong>) по нижнему краю ячейки.
+                    • Названия пар сокращаются автоматически (например: <strong>ПФ 1ИЯ</strong>, <strong>ПУиПК 2ИЯ</strong>) по нижнему краю ячейки.
                   </div>
                   <div>
                     • В сводной ведомости ячейки делятся по диагонали без заливки (уваж. / неуваж., 0 если пропусков нет).
