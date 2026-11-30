@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Журнал Старосты — Учет посещаемости</title>
 
-  <!-- Иконка для экрана «Домой» и запуск без строки браузера -->
   <link rel="apple-touch-icon" href="8E902745-03F8-4718-9F08-BE404748B533.jpeg" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -543,7 +542,6 @@
   <script type="text/babel">
     const { useState, useEffect, useMemo, useRef } = React;
 
-    // Firebase: реальная авторизация Google и облачное хранение журнала
     const firebaseConfig = {
       apiKey: "AIzaSyBULlv3srCAApP6SmSX6-sNi7D4NgpLpog",
       authDomain: "journalmslu.firebaseapp.com",
@@ -588,6 +586,82 @@
       { id: 'cool', label: 'Холодная', dot: '#5BA4DF' },
       { id: 'dark', label: 'Темная', dot: '#3B82F6' },
     ];
+
+    // Аккуратное сокращение названий пар, чтобы не нарушать ширину и высоту ячеек таблицы
+    function abbreviateSubjectName(rawName, maxLen = 15) {
+      const clean = String(rawName || '').replace(/\s+/g, ' ').trim();
+      if (!clean) return '';
+
+      // Удаляем лишние уточнения в скобках в конце, если строка слишком длинная (например "(лекция)", "(практика)")
+      let compact = clean
+        .replace(/\((лекция|лек\.?)\)/gi, '(лек.)')
+        .replace(/\((практика|практическое занятие|практ\.?)\)/gi, '(пр.)')
+        .replace(/\((семинар|сем\.?)\)/gi, '(сем.)')
+        .replace(/\((лабораторная|лаб\.?)\)/gi, '(лаб.)');
+
+      const replacements = [
+        [/иностранный язык/gi, 'Ин. яз.'],
+        [/иностранного языка/gi, 'ин. яз.'],
+        [/второй иностранный язык/gi, '2-й ин. яз.'],
+        [/первый иностранный язык/gi, '1-й ин. яз.'],
+        [/физическая культура и спорт/gi, 'Физ. культ.'],
+        [/физическая культура/gi, 'Физ. культ.'],
+        [/прикладная физическая культура/gi, 'Прикл. физ-ра'],
+        [/практический курс/gi, 'Практ. курс'],
+        [/теоретическая грамматика/gi, 'Теор. грамм.'],
+        [/практическая грамматика/gi, 'Практ. грамм.'],
+        [/теоретическая фонетика/gi, 'Теор. фон.'],
+        [/практическая фонетика/gi, 'Практ. фон.'],
+        [/лексикология/gi, 'Лексикол.'],
+        [/стилистика/gi, 'Стилист.'],
+        [/страноведение/gi, 'Страновед.'],
+        [/лингвострановедение/gi, 'Лингвостр.'],
+        [/языкознание/gi, 'Языкозн.'],
+        [/введение в языкознание/gi, 'Введ. в яз-е'],
+        [/история литературы/gi, 'Ист. лит-ры'],
+        [/зарубежная литература/gi, 'Заруб. лит.'],
+        [/история россии/gi, 'Ист. России'],
+        [/всеобщая история/gi, 'Всеобщ. ист.'],
+        [/философия/gi, 'Философ.'],
+        [/психология/gi, 'Психол.'],
+        [/педагогика/gi, 'Педагог.'],
+        [/информатика/gi, 'Информ.'],
+        [/информационные технологии/gi, 'Инф. техн.'],
+        [/безопасность жизнедеятельности/gi, 'БЖД'],
+        [/основы российской государственности/gi, 'ОРГ'],
+        [/культура речи/gi, 'Культ. речи'],
+        [/русский язык/gi, 'Рус. яз.'],
+        [/латинский язык/gi, 'Лат. яз.'],
+        [/английский язык/gi, 'Англ. яз.'],
+        [/немецкий язык/gi, 'Нем. яз.'],
+        [/французский язык/gi, 'Франц. яз.'],
+        [/испанский язык/gi, 'Исп. яз.'],
+        [/итальянский язык/gi, 'Итал. яз.'],
+        [/китайский язык/gi, 'Кит. яз.'],
+        [/японский язык/gi, 'Япон. яз.'],
+        [/корейский язык/gi, 'Корейск. яз.'],
+        [/арабский язык/gi, 'Араб. яз.'],
+        [/перевод/gi, 'Перев.'],
+        [/перевода/gi, 'перев.'],
+      ];
+
+      for (const [pattern, shortText] of replacements) {
+        compact = compact.replace(pattern, shortText);
+      }
+
+      if (compact.length <= maxLen) return compact;
+
+      // Если всё ещё длиннее maxLen — сокращаем длинные слова до 4 букв с точкой
+      const words = compact.split(' ');
+      const shortenedWords = words.map((w) => {
+        if (w.length <= 4 || w.endsWith('.')) return w;
+        return w.slice(0, 4) + '.';
+      });
+      const joined = shortenedWords.join(' ');
+      if (joined.length <= maxLen) return joined;
+
+      return joined.slice(0, maxLen - 1).trimEnd() + '.';
+    }
 
     function parseISODate(isoStr) {
       if (!isoStr) return new Date(2026, 8, 1);
@@ -688,7 +762,6 @@
       };
     }
 
-    // Проверка, является ли пара заполненной (есть ли предмет в расписании)
     function isPairActive(semester, dateISO, pairNum) {
       const schedule = semester?.schedule || {};
       const hasAnySchedule = Object.keys(schedule).length > 0;
@@ -696,14 +769,11 @@
       return Boolean((schedule[`${dateISO}_${pairNum}`] || '').trim());
     }
 
-    // Определение эффективного статуса ячейки с учётом пустых пар
     function getEffectiveCellStatus(semester, studentId, dateISO, pairNum) {
       const key = `${studentId}_${dateISO}_${pairNum}`;
       const raw = semester?.attendance?.[key];
       if (raw === 'N' || raw === 'B' || raw === 'P') return raw;
       if (raw === 'EMPTY') return 'EMPTY';
-      // Если пара заполнена в расписании и не отмечена иначе -> присутствие (+)
-      // Если пара пустая -> пусто ('EMPTY')
       return isPairActive(semester, dateISO, pairNum) ? 'P' : 'EMPTY';
     }
 
@@ -888,7 +958,6 @@
         byStudent[studentId].semTotal += hours;
       });
 
-      // Нарастающий итог по неделям
       students.forEach((st) => {
         let running = 0;
         for (let w = 1; w <= totalWeeks; w++) {
@@ -910,14 +979,13 @@
       };
     }
 
-    // Определение названия месяца (или пары месяцев) для недели
     function getWeekMonthLabel(week) {
       const m1 = MONTHS_FULL_NOM[week.days[0].dateObj.getMonth()];
       const m2 = MONTHS_FULL_NOM[week.days[5].dateObj.getMonth()];
       return m1 === m2 ? m1 : `${m1} — ${m2}`;
     }
 
-    // Генерация HTML для предпросмотра и печати/конвертации в PDF по образцу
+    // Генерация HTML для конвертации в PDF (вертикальные сокращённые названия пар по нижнему краю, тонкие линии, диагональные ячейки в сводной)
     function buildJournalPrintHTML(semester, allWeeks, selectedWeeksList, stats, starostaName) {
       const students = semester.students || [];
       const rowCount = Math.max(20, students.length);
@@ -944,8 +1012,9 @@
             .map((d) =>
               [1, 2, 3, 4]
                 .map((p) => {
-                  const subj = (semester.schedule?.[`${d.dateISO}_${p}`] || '').trim();
-                  return `<th class="pair-head">${escapeHtml(subj)}</th>`;
+                  const rawSubj = (semester.schedule?.[`${d.dateISO}_${p}`] || '').trim();
+                  const shortSubj = abbreviateSubjectName(rawSubj, 15);
+                  return `<th class="pair-head"><div class="vert-wrap"><span class="vert-text">${escapeHtml(shortSubj)}</span></div></th>`;
                 })
                 .join('')
             )
@@ -977,8 +1046,8 @@
               .join('');
 
             const wStat = st ? stats.byStudent[st.id]?.weeks[week.weekNum] : null;
-            const weekTotalStr = st && wStat && wStat.total > 0 ? String(wStat.total) : st ? '0' : '';
-            const cumTotalStr = st && wStat && wStat.cumulative > 0 ? String(wStat.cumulative) : st ? '0' : '';
+            const weekTotalStr = st ? String(wStat?.total || 0) : '';
+            const cumTotalStr = st ? String(wStat?.cumulative || 0) : '';
 
             return `
               <tr>
@@ -1037,7 +1106,7 @@
         })
         .join('');
 
-      // Обязательный финальный лист: IV. Сводная ведомость за весь семестр
+      // Обязательный финальный лист: IV. Сводная ведомость с диагональным делением каждой ячейки
       const totalWeeks = allWeeks.length;
       const weekNumHeaders = allWeeks
         .map((w) => `<th class="sum-week-num">${w.weekNum}</th>`)
@@ -1050,18 +1119,40 @@
 
         const weekCells = allWeeks
           .map((w) => {
-            if (!st) return `<td class="sum-w-cell"></td>`;
-            const val = stStat?.weeks[w.weekNum]?.total || 0;
-            return `<td class="sum-w-cell">${val > 0 ? val : ''}</td>`;
+            if (!st) {
+              return `<td class="diag-cell"></td>`;
+            }
+            const bVal = stStat?.weeks[w.weekNum]?.b ?? 0; // по уваж. (болезнь)
+            const nVal = stStat?.weeks[w.weekNum]?.n ?? 0; // по неуваж.
+            return `
+              <td class="diag-cell">
+                <div class="diag-box">
+                  <span class="diag-top">${bVal}</span>
+                  <span class="diag-bot">${nVal}</span>
+                </div>
+              </td>
+            `;
           })
           .join('');
 
-        const semTotalVal = st ? stStat?.semTotal || 0 : '';
+        const semBVal = st ? (stStat?.semB ?? 0) : '';
+        const semNVal = st ? (stStat?.semN ?? 0) : '';
+        const semDiagCell = st
+          ? `
+            <td class="diag-cell sem-diag">
+              <div class="diag-box">
+                <span class="diag-top">${semBVal}</span>
+                <span class="diag-bot">${semNVal}</span>
+              </div>
+            </td>
+          `
+          : `<td class="diag-cell sem-diag"></td>`;
+
         const noteText =
           st && stStat
             ? [
-                stStat.semN > 0 ? `б/у: ${stStat.semN} ч.` : '',
                 stStat.semB > 0 ? `мед. справка: ${stStat.semB} ч.` : '',
+                stStat.semN > 0 ? `б/у: ${stStat.semN} ч.` : '',
               ]
                 .filter(Boolean)
                 .join(', ')
@@ -1071,7 +1162,7 @@
           <tr>
             <td class="fio-cell">${fioCell}</td>
             ${weekCells}
-            <td class="sum-sem-cell">${st ? semTotalVal : ''}</td>
+            ${semDiagCell}
             <td class="note-cell">${escapeHtml(noteText)}</td>
           </tr>
         `;
@@ -1105,6 +1196,10 @@
             </tbody>
           </table>
 
+          <div class="summary-legend">
+            * В каждой ячейке: верхний левый угол — пропуски по уважительной причине (болезнь, ч.), нижний правый угол — по неуважительной причине (ч.).
+          </div>
+
           <div class="starosta-block">
             <div class="starosta-line">
               <span>Староста группы</span>
@@ -1125,7 +1220,7 @@
             }
             .doc-page {
               width: 285mm;
-              padding: 6mm 8mm;
+              padding: 5mm 7mm;
               box-sizing: border-box;
               page-break-after: always;
               break-after: page;
@@ -1137,19 +1232,19 @@
             }
             .doc-title {
               text-align: center;
-              font-size: 14pt;
+              font-size: 13.5pt;
               font-weight: bold;
-              line-height: 1.2;
+              line-height: 1.15;
             }
             .doc-subtitle {
               text-align: center;
-              font-size: 10.5pt;
-              margin-bottom: 4px;
+              font-size: 10pt;
+              margin-bottom: 3px;
             }
             .doc-meta-line {
               text-align: center;
-              font-size: 12pt;
-              margin-bottom: 6px;
+              font-size: 11.5pt;
+              margin-bottom: 5px;
             }
             .meta-bold {
               font-weight: bold;
@@ -1158,7 +1253,7 @@
             .meta-underline {
               display: inline-block;
               min-width: 180px;
-              border-bottom: 1px solid #000;
+              border-bottom: 0.5pt solid #000000;
               text-align: center;
               padding: 0 12px;
             }
@@ -1166,17 +1261,17 @@
               width: 100%;
               border-collapse: collapse;
               table-layout: fixed;
-              font-size: 9.5pt;
+              font-size: 9pt;
             }
             .journal-table th, .journal-table td,
             .summary-table th, .summary-table td {
-              border: 1px solid #000000;
-              padding: 1.5px 2px;
+              border: 0.5pt solid #000000;
+              padding: 1px 2px;
               vertical-align: middle;
               color: #000000;
             }
             .left-label {
-              width: 52mm;
+              width: 50mm;
               text-align: left;
               font-weight: normal;
               padding-left: 4px !important;
@@ -1184,24 +1279,23 @@
             .day-head {
               text-align: center;
               font-weight: normal;
-              font-size: 9.5pt;
+              font-size: 9pt;
             }
             .date-head {
               text-align: center;
               font-weight: normal;
-              font-size: 9pt;
-              height: 16px;
+              font-size: 8.5pt;
+              height: 15px;
             }
             .corner-cell {
-              width: 52mm;
-              height: 44px;
-              position: relative;
+              width: 50mm;
+              height: 54px;
               font-weight: normal;
             }
             .corner-top {
               text-align: right;
-              font-size: 8.5pt;
-              margin-bottom: 4px;
+              font-size: 8pt;
+              margin-bottom: 8px;
             }
             .corner-bottom {
               text-align: left;
@@ -1209,25 +1303,41 @@
               line-height: 1.1;
             }
             .pair-head {
-              font-size: 6.8pt;
-              font-weight: normal;
+              height: 54px;
+              padding: 2px 0 !important;
+              vertical-align: bottom !important;
               text-align: center;
-              word-wrap: break-word;
-              overflow-wrap: break-word;
-              line-height: 1.05;
-              height: 44px;
+              font-weight: normal;
+              overflow: hidden;
+            }
+            .vert-wrap {
+              height: 50px;
+              display: flex;
+              align-items: flex-end;
+              justify-content: center;
+              overflow: hidden;
+            }
+            .vert-text {
+              writing-mode: vertical-rl;
+              transform: rotate(180deg);
+              font-size: 7pt;
+              line-height: 1;
+              white-space: nowrap;
+              text-align: left;
+              max-height: 50px;
+              overflow: hidden;
             }
             .total-group-head {
-              width: 34mm;
+              width: 32mm;
               text-align: center;
               font-weight: normal;
-              font-size: 9pt;
+              font-size: 8.5pt;
             }
             .sub-total-head {
-              width: 17mm;
+              width: 16mm;
               text-align: center;
               font-weight: normal;
-              font-size: 7.5pt;
+              font-size: 7.2pt;
               line-height: 1.05;
             }
             .fio-cell {
@@ -1236,51 +1346,51 @@
               white-space: nowrap;
               overflow: hidden;
               text-overflow: ellipsis;
-              height: 17px;
-              font-size: 9.5pt;
+              height: 16.5px;
+              font-size: 9pt;
             }
             .mark-cell {
               text-align: center;
-              font-size: 10pt;
+              font-size: 9.5pt;
               padding: 0 !important;
             }
             .circled-n {
               display: inline-flex;
               align-items: center;
               justify-content: center;
-              width: 13px;
-              height: 13px;
-              border: 1px solid #000000;
+              width: 12.5px;
+              height: 12.5px;
+              border: 0.6pt solid #000000;
               border-radius: 50%;
-              font-size: 8.5pt;
+              font-size: 8pt;
               line-height: 1;
               box-sizing: border-box;
             }
             .sum-cell {
               text-align: center;
-              font-size: 9.5pt;
+              font-size: 9pt;
             }
             .starosta-block {
-              margin-top: 8px;
+              margin-top: 6px;
               text-align: center;
             }
             .starosta-line {
-              font-size: 11.5pt;
+              font-size: 11pt;
             }
             .starosta-underline {
               display: inline-block;
               min-width: 240px;
-              border-bottom: 1px solid #000000;
+              border-bottom: 0.5pt solid #000000;
               margin-left: 10px;
               padding: 0 12px;
               text-align: center;
             }
             .starosta-caption {
-              font-size: 8.5pt;
+              font-size: 8pt;
               margin-left: 110px;
             }
             .sum-fio-head {
-              width: 52mm;
+              width: 48mm;
               text-align: center;
               font-weight: normal;
             }
@@ -1291,26 +1401,52 @@
             .sum-week-num {
               text-align: center;
               font-weight: normal;
-              font-size: 8.5pt;
+              font-size: 8pt;
             }
             .sum-sem-head {
-              width: 16mm;
+              width: 14mm;
               text-align: center;
               font-weight: normal;
-              font-size: 8.5pt;
+              font-size: 8pt;
             }
             .sum-note-head {
-              width: 34mm;
+              width: 30mm;
               text-align: center;
               font-weight: normal;
             }
-            .sum-w-cell, .sum-sem-cell {
-              text-align: center;
-              font-size: 9pt;
+            .diag-cell {
+              padding: 0 !important;
+              height: 18px;
+              background-image: linear-gradient(to top left, transparent calc(50% - 0.35pt), #444444 50%, transparent calc(50% + 0.35pt));
+            }
+            .diag-box {
+              position: relative;
+              width: 100%;
+              height: 18px;
+              font-size: 6.8pt;
+              line-height: 1;
+            }
+            .diag-top {
+              position: absolute;
+              top: 1.5px;
+              left: 2px;
+            }
+            .diag-bot {
+              position: absolute;
+              bottom: 1.5px;
+              right: 2px;
             }
             .note-cell {
-              font-size: 8pt;
-              padding-left: 4px !important;
+              font-size: 7.5pt;
+              padding-left: 3px !important;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+            .summary-legend {
+              font-size: 7.5pt;
+              margin-top: 3px;
+              color: #222222;
             }
           </style>
           ${weeklyPagesHtml}
@@ -1319,7 +1455,11 @@
       `;
     }
 
-    // Генерация настоящего файла .docx по структуре образца пользователя
+    // Генерация настоящего файла .docx по образцу:
+    // - тонкие линии (size: 2)
+    // - фиксированная сетка (table-layout: fixed), чтобы формат таблицы не менялся
+    // - вертикальные сокращённые названия пар с выравниванием по нижнему краю (btLr + LEFT)
+    // - в сводной ведомости диагональное деление ячеек (tr2bl) с уваж. (верх-лево) и неуваж. (низ-право) часами, 0 при отсутствии пропусков
     async function generateJournalDocxBlob(semester, allWeeks, selectedWeeksList, stats, starostaName) {
       const docxLib = window.docx;
       if (!docxLib) {
@@ -1335,41 +1475,57 @@
         TableRow,
         TableCell,
         WidthType,
+        TableLayoutType,
         AlignmentType,
         VerticalAlign,
         BorderStyle,
         PageOrientation,
-        PageBreak,
+        TextDirection,
       } = docxLib;
 
       const students = semester.students || [];
       const rowCount = Math.max(20, students.length);
       const safeStarosta = (starostaName || '').trim();
 
-      const thinBorder = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
+      // Тонкие линии как в оригинальном документе
+      const thinBorder = { style: BorderStyle.SINGLE, size: 2, color: '000000' };
       const cellBorders = {
         top: thinBorder,
         bottom: thinBorder,
         left: thinBorder,
         right: thinBorder,
       };
+      const diagCellBorders = {
+        top: thinBorder,
+        bottom: thinBorder,
+        left: thinBorder,
+        right: thinBorder,
+        tr2bl: { style: BorderStyle.SINGLE, size: 2, color: '555555' },
+      };
 
       const makeRun = (text, opts = {}) =>
         new TextRun({
-          text: String(text || ''),
+          text: String(text ?? ''),
           font: 'Times New Roman',
-          size: opts.size || 22, // 11pt
+          size: opts.size || 22,
           bold: Boolean(opts.bold),
           underline: opts.underline ? {} : undefined,
         });
 
       const sections = [];
 
+      // Фиксированные ширины колонок для еженедельной таблицы (суммарно 21540 dxa)
+      const colWidthsWeekly = [
+        3960,
+        ...Array(24).fill(600),
+        1380,
+        1800,
+      ];
+
       // 1. Страницы по выбранным неделям (раздел II)
-      selectedWeeksList.forEach((week, wIdx) => {
+      selectedWeeksList.forEach((week) => {
         const monthLabel = getWeekMonthLabel(week);
 
-        // Строка 0 шапки: Дни недели
         const r0Cells = [
           new TableCell({
             width: { size: 3960, type: WidthType.DXA },
@@ -1378,6 +1534,7 @@
             children: [
               new Paragraph({
                 alignment: AlignmentType.LEFT,
+                spacing: { before: 0, after: 0 },
                 children: [makeRun('Дни недели', { size: 22 })],
               }),
             ],
@@ -1392,6 +1549,7 @@
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
+                    spacing: { before: 0, after: 0 },
                     children: [makeRun(d.fullName, { size: 22 })],
                   }),
                 ],
@@ -1406,13 +1564,13 @@
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
                 children: [makeRun('Всего пропущено:', { size: 22 })],
               }),
             ],
           }),
         ];
 
-        // Строка 1 шапки: Дни проведения занятий (число, месяц)
         const r1Cells = [
           new TableCell({
             width: { size: 3960, type: WidthType.DXA },
@@ -1421,6 +1579,7 @@
             children: [
               new Paragraph({
                 alignment: AlignmentType.LEFT,
+                spacing: { before: 0, after: 0 },
                 children: [makeRun('Дни проведения занятий (число, месяц)', { size: 21 })],
               }),
             ],
@@ -1435,6 +1594,7 @@
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
+                    spacing: { before: 0, after: 0 },
                     children: [makeRun(d.dateNumeric, { size: 22 })],
                   }),
                 ],
@@ -1442,7 +1602,7 @@
           ),
         ];
 
-        // Строка 2 шапки: Часы проведения занятий / ФИО + названия пар
+        // Строка 2 шапки: вертикальные сокращённые названия пар с выравниванием по нижнему краю ячейки
         const r2Cells = [
           new TableCell({
             width: { size: 3960, type: WidthType.DXA },
@@ -1451,25 +1611,34 @@
             children: [
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
+                spacing: { before: 0, after: 60 },
                 children: [makeRun('Часы проведения занятий', { size: 20 })],
               }),
               new Paragraph({
                 alignment: AlignmentType.LEFT,
+                spacing: { before: 60, after: 0 },
                 children: [makeRun('Фамилия и инициалы обучающихся', { size: 20 })],
               }),
             ],
           }),
           ...week.days.flatMap((d) =>
             [1, 2, 3, 4].map((p) => {
-              const subj = (semester.schedule?.[`${d.dateISO}_${p}`] || '').trim();
+              const rawSubj = (semester.schedule?.[`${d.dateISO}_${p}`] || '').trim();
+              const shortSubj = abbreviateSubjectName(rawSubj, 15);
               return new TableCell({
                 width: { size: 600, type: WidthType.DXA },
                 borders: cellBorders,
+                // В Word при TextDirection.BOTTOM_TO_TOP_LEFT_TO_RIGHT (btLr)
+                // AlignmentType.LEFT прижимает начало текста строго к НИЖНЕМУ краю ячейки,
+                // а VerticalAlign.CENTER центрирует строку по горизонтали столбца.
+                textDirection: TextDirection.BOTTOM_TO_TOP_LEFT_TO_RIGHT,
                 verticalAlign: VerticalAlign.CENTER,
+                margins: { top: 40, bottom: 50, left: 20, right: 20 },
                 children: [
                   new Paragraph({
-                    alignment: AlignmentType.CENTER,
-                    children: [makeRun(subj, { size: 15 })],
+                    alignment: AlignmentType.LEFT,
+                    spacing: { before: 0, after: 0 },
+                    children: [makeRun(shortSubj, { size: 16 })],
                   }),
                 ],
               });
@@ -1482,6 +1651,7 @@
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
                 children: [makeRun('за текущую неделю', { size: 19 })],
               }),
             ],
@@ -1493,13 +1663,13 @@
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
                 children: [makeRun('с начала учебного периода (нарастающим итогом)', { size: 18 })],
               }),
             ],
           }),
         ];
 
-        // Строки студентов
         const bodyRows = Array.from({ length: rowCount }, (_, idx) => {
           const st = students[idx];
           const fioText = st ? `${idx + 1}. ${st.name}` : `${idx + 1}.`;
@@ -1510,9 +1680,11 @@
               width: { size: 3960, type: WidthType.DXA },
               borders: cellBorders,
               verticalAlign: VerticalAlign.CENTER,
+              margins: { left: 60, right: 40, top: 10, bottom: 10 },
               children: [
                 new Paragraph({
                   alignment: AlignmentType.LEFT,
+                  spacing: { before: 0, after: 0 },
                   children: [makeRun(fioText, { size: 22 })],
                 }),
               ],
@@ -1527,7 +1699,6 @@
                   } else if (status === 'N') {
                     cellRuns = [makeRun('н', { size: 22 })];
                   } else if (status === 'B') {
-                    // Кириллическая «н» с комбинирующим кругом (U+20DD) для четкого отображения кружка в Word
                     cellRuns = [makeRun('н\u20DD', { size: 24 })];
                   }
                 }
@@ -1535,9 +1706,11 @@
                   width: { size: 600, type: WidthType.DXA },
                   borders: cellBorders,
                   verticalAlign: VerticalAlign.CENTER,
+                  margins: { left: 10, right: 10, top: 10, bottom: 10 },
                   children: [
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
+                      spacing: { before: 0, after: 0 },
                       children: cellRuns,
                     }),
                   ],
@@ -1551,6 +1724,7 @@
               children: [
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 0 },
                   children: [makeRun(st ? String(wStat?.total || 0) : '', { size: 22 })],
                 }),
               ],
@@ -1562,6 +1736,7 @@
               children: [
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 0 },
                   children: [makeRun(st ? String(wStat?.cumulative || 0) : '', { size: 22 })],
                 }),
               ],
@@ -1569,16 +1744,18 @@
           ];
 
           return new TableRow({
-            height: { value: 420, rule: 'atLeast' },
+            height: { value: 400, rule: 'exact' },
             children: cells,
           });
         });
 
         const weekTable = new Table({
+          layout: TableLayoutType.FIXED,
+          columnWidths: colWidthsWeekly,
           rows: [
-            new TableRow({ children: r0Cells }),
-            new TableRow({ children: r1Cells }),
-            new TableRow({ children: r2Cells }),
+            new TableRow({ height: { value: 300, rule: 'atLeast' }, children: r0Cells }),
+            new TableRow({ height: { value: 420, rule: 'atLeast' }, children: r1Cells }),
+            new TableRow({ height: { value: 1250, rule: 'exact' }, children: r2Cells }),
             ...bodyRows,
           ],
         });
@@ -1592,21 +1769,22 @@
           properties: {
             page: {
               size: {
-                width: 22780, // ~401.8 мм как в образце
-                height: 16820, // ~296.7 мм
+                width: 22780,
+                height: 16820,
                 orientation: PageOrientation.LANDSCAPE,
               },
               margin: {
-                top: 680,
-                bottom: 680,
-                left: 720,
-                right: 720,
+                top: 620,
+                bottom: 620,
+                left: 620,
+                right: 620,
               },
             },
           },
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
+              spacing: { before: 0, after: 20 },
               children: [
                 makeRun('II. Сведения о посещаемости занятий обучающимися группы', {
                   size: 32,
@@ -1616,11 +1794,12 @@
             }),
             new Paragraph({
               alignment: AlignmentType.CENTER,
+              spacing: { before: 0, after: 20 },
               children: [makeRun('(заполняется старостой группы ежедневно)', { size: 24 })],
             }),
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { after: 120 },
+              spacing: { before: 0, after: 100 },
               children: [
                 makeRun('Месяц   ', { size: 28, bold: true }),
                 makeRun(paddedMonth, { size: 28, underline: true }),
@@ -1629,7 +1808,7 @@
             weekTable,
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { before: 140 },
+              spacing: { before: 120, after: 0 },
               children: [
                 makeRun('Староста группы   ', { size: 26 }),
                 makeRun(paddedStarosta, { size: 26, underline: true }),
@@ -1637,26 +1816,35 @@
             }),
             new Paragraph({
               alignment: AlignmentType.CENTER,
+              spacing: { before: 0, after: 0 },
               children: [makeRun('(фамилия, инициалы, подпись)', { size: 20 })],
             }),
           ],
         });
       });
 
-      // 2. Обязательный финальный лист: IV. Сводная ведомость за весь семестр
+      // 2. Обязательный финальный лист: IV. Сводная ведомость с диагональным делением каждой ячейки
       const totalWeeks = allWeeks.length;
-      const weekColWidth = Math.max(480, Math.floor(14400 / totalWeeks));
+      const weekColWidth = Math.max(540, Math.floor(14400 / totalWeeks));
+      const colWidthsSummary = [
+        3420,
+        ...Array(totalWeeks).fill(weekColWidth),
+        1260,
+        2460,
+      ];
 
       const sumR0 = new TableRow({
+        height: { value: 320, rule: 'atLeast' },
         children: [
           new TableCell({
             rowSpan: 4,
-            width: { size: 3600, type: WidthType.DXA },
+            width: { size: 3420, type: WidthType.DXA },
             borders: cellBorders,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
                 children: [makeRun('Фамилия и инициалы обучающегося', { size: 22 })],
               }),
             ],
@@ -1668,18 +1856,20 @@
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
                 children: [makeRun('Всего пропущено учебных часов:', { size: 22 })],
               }),
             ],
           }),
           new TableCell({
             rowSpan: 4,
-            width: { size: 2400, type: WidthType.DXA },
+            width: { size: 2460, type: WidthType.DXA },
             borders: cellBorders,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
                 children: [makeRun('Примечания', { size: 22 })],
               }),
             ],
@@ -1688,6 +1878,7 @@
       });
 
       const sumR1 = new TableRow({
+        height: { value: 320, rule: 'atLeast' },
         children: [
           new TableCell({
             columnSpan: totalWeeks,
@@ -1696,18 +1887,20 @@
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
                 children: [makeRun('в неделю', { size: 21 })],
               }),
             ],
           }),
           new TableCell({
             rowSpan: 3,
-            width: { size: 1200, type: WidthType.DXA },
+            width: { size: 1260, type: WidthType.DXA },
             borders: cellBorders,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
                 children: [makeRun('За семестр', { size: 21 })],
               }),
             ],
@@ -1716,6 +1909,7 @@
       });
 
       const sumR2 = new TableRow({
+        height: { value: 320, rule: 'atLeast' },
         children: [
           new TableCell({
             columnSpan: totalWeeks,
@@ -1724,6 +1918,7 @@
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
                 children: [makeRun('недели семестра', { size: 21 })],
               }),
             ],
@@ -1732,6 +1927,7 @@
       });
 
       const sumR3 = new TableRow({
+        height: { value: 320, rule: 'atLeast' },
         children: allWeeks.map(
           (w) =>
             new TableCell({
@@ -1741,12 +1937,43 @@
               children: [
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 0 },
                   children: [makeRun(String(w.weekNum), { size: 20 })],
                 }),
               ],
             })
         ),
       });
+
+      // Helper для диагональной ячейки: верхний левый угол — уваж. (болезнь), нижний правый — неуваж.
+      const buildDiagonalHoursCell = (widthDxa, excHours, unexcHours, hasStudent) => {
+        return new TableCell({
+          width: { size: widthDxa, type: WidthType.DXA },
+          borders: diagCellBorders,
+          verticalAlign: VerticalAlign.CENTER,
+          margins: { top: 15, bottom: 15, left: 35, right: 35 },
+          children: hasStudent
+            ? [
+                new Paragraph({
+                  alignment: AlignmentType.LEFT,
+                  spacing: { before: 0, after: 20, line: 200 },
+                  children: [makeRun(String(excHours), { size: 16 })],
+                }),
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  spacing: { before: 20, after: 0, line: 200 },
+                  children: [makeRun(String(unexcHours), { size: 16 })],
+                }),
+              ]
+            : [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 0 },
+                  children: [],
+                }),
+              ],
+        });
+      };
 
       const sumBodyRows = Array.from({ length: rowCount }, (_, idx) => {
         const st = students[idx];
@@ -1755,59 +1982,52 @@
         const noteText =
           st && stStat
             ? [
-                stStat.semN > 0 ? `б/у: ${stStat.semN} ч.` : '',
                 stStat.semB > 0 ? `мед. справка: ${stStat.semB} ч.` : '',
+                stStat.semN > 0 ? `б/у: ${stStat.semN} ч.` : '',
               ]
                 .filter(Boolean)
                 .join(', ')
             : '';
 
         return new TableRow({
-          height: { value: 440, rule: 'atLeast' },
+          height: { value: 460, rule: 'exact' },
           children: [
             new TableCell({
-              width: { size: 3600, type: WidthType.DXA },
+              width: { size: 3420, type: WidthType.DXA },
               borders: cellBorders,
               verticalAlign: VerticalAlign.CENTER,
+              margins: { left: 60, right: 40, top: 10, bottom: 10 },
               children: [
                 new Paragraph({
                   alignment: AlignmentType.LEFT,
+                  spacing: { before: 0, after: 0 },
                   children: [makeRun(fioText, { size: 22 })],
                 }),
               ],
             }),
-            ...allWeeks.map((w) => {
-              const val = st ? stStat?.weeks[w.weekNum]?.total || 0 : 0;
-              return new TableCell({
-                width: { size: weekColWidth, type: WidthType.DXA },
-                borders: cellBorders,
-                verticalAlign: VerticalAlign.CENTER,
-                children: [
-                  new Paragraph({
-                    alignment: AlignmentType.CENTER,
-                    children: [makeRun(st && val > 0 ? String(val) : '', { size: 20 })],
-                  }),
-                ],
-              });
-            }),
+            ...allWeeks.map((w) =>
+              buildDiagonalHoursCell(
+                weekColWidth,
+                stStat?.weeks[w.weekNum]?.b ?? 0,
+                stStat?.weeks[w.weekNum]?.n ?? 0,
+                Boolean(st)
+              )
+            ),
+            buildDiagonalHoursCell(
+              1260,
+              stStat?.semB ?? 0,
+              stStat?.semN ?? 0,
+              Boolean(st)
+            ),
             new TableCell({
-              width: { size: 1200, type: WidthType.DXA },
+              width: { size: 2460, type: WidthType.DXA },
               borders: cellBorders,
               verticalAlign: VerticalAlign.CENTER,
-              children: [
-                new Paragraph({
-                  alignment: AlignmentType.CENTER,
-                  children: [makeRun(st ? String(stStat?.semTotal || 0) : '', { size: 21 })],
-                }),
-              ],
-            }),
-            new TableCell({
-              width: { size: 2400, type: WidthType.DXA },
-              borders: cellBorders,
-              verticalAlign: VerticalAlign.CENTER,
+              margins: { left: 50, right: 40, top: 10, bottom: 10 },
               children: [
                 new Paragraph({
                   alignment: AlignmentType.LEFT,
+                  spacing: { before: 0, after: 0 },
                   children: [makeRun(noteText, { size: 19 })],
                 }),
               ],
@@ -1817,6 +2037,8 @@
       });
 
       const summaryTable = new Table({
+        layout: TableLayoutType.FIXED,
+        columnWidths: colWidthsSummary,
         rows: [sumR0, sumR1, sumR2, sumR3, ...sumBodyRows],
       });
 
@@ -1833,16 +2055,17 @@
               orientation: PageOrientation.LANDSCAPE,
             },
             margin: {
-              top: 680,
-              bottom: 680,
-              left: 720,
-              right: 720,
+              top: 620,
+              bottom: 620,
+              left: 620,
+              right: 620,
             },
           },
         },
         children: [
           new Paragraph({
             alignment: AlignmentType.CENTER,
+            spacing: { before: 0, after: 20 },
             children: [
               makeRun('IV. Сводная ведомость посещаемости занятий обучающимися группы', {
                 size: 30,
@@ -1852,13 +2075,23 @@
           }),
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { after: 140 },
+            spacing: { before: 0, after: 120 },
             children: [makeRun('(заполняется старостой группы еженедельно)', { size: 24 })],
           }),
           summaryTable,
           new Paragraph({
+            alignment: AlignmentType.LEFT,
+            spacing: { before: 60, after: 40 },
+            children: [
+              makeRun(
+                '* В каждой ячейке: верхний левый угол — пропуски по уважительной причине (болезнь, ч.), нижний правый угол — по неуважительной причине (ч.).',
+                { size: 18 }
+              ),
+            ],
+          }),
+          new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { before: 140 },
+            spacing: { before: 80, after: 0 },
             children: [
               makeRun('Староста группы   ', { size: 26 }),
               makeRun(paddedStarostaSummary, { size: 26, underline: true }),
@@ -1866,6 +2099,7 @@
           }),
           new Paragraph({
             alignment: AlignmentType.CENTER,
+            spacing: { before: 0, after: 0 },
             children: [makeRun('(фамилия, инициалы, подпись)', { size: 20 })],
           }),
         ],
@@ -2016,7 +2250,7 @@
 
       // Модальное окно экспорта DOCX / PDF
       const [showExportModal, setShowExportModal] = useState(false);
-      const [exportPeriodMode, setExportPeriodMode] = useState('month'); // 'month' | 'weeks' | 'semester'
+      const [exportPeriodMode, setExportPeriodMode] = useState('month');
       const [exportMonthKey, setExportMonthKey] = useState('');
       const [exportWeekFrom, setExportWeekFrom] = useState(1);
       const [exportWeekTo, setExportWeekTo] = useState(4);
@@ -2113,7 +2347,6 @@
         [activeSemester.startDate, totalWeeksCount]
       );
 
-      // Доступные месяцы в текущем семестре для выбора при экспорте
       const availableMonths = useMemo(() => {
         const map = new Map();
         weeks.forEach((w) => {
@@ -2190,7 +2423,6 @@
         notify(`Неделя №${totalWeeksCount} удалена`);
       };
 
-      // --- Посещаемость (с поддержкой пустых пар без принудительных + и Н) ---
       const handleToggleCell = (studentId, dateISO, pairNum) => {
         updateActiveSemester((sem) => {
           const nextAtt = { ...(sem.attendance || {}) };
@@ -2199,16 +2431,14 @@
           const curr = getEffectiveCellStatus(sem, studentId, dateISO, pairNum);
 
           if (active) {
-            // Заполненная пара: + -> Н -> Б -> +
             if (curr === 'P') nextAtt[key] = 'N';
             else if (curr === 'N') nextAtt[key] = 'B';
-            else delete nextAtt[key]; // по умолчанию 'P'
+            else delete nextAtt[key];
           } else {
-            // Пустая пара: Пусто -> + -> Н -> Б -> Пусто
             if (curr === 'EMPTY') nextAtt[key] = 'P';
             else if (curr === 'P') nextAtt[key] = 'N';
             else if (curr === 'N') nextAtt[key] = 'B';
-            else delete nextAtt[key]; // по умолчанию 'EMPTY'
+            else delete nextAtt[key];
           }
 
           return { ...sem, attendance: nextAtt };
@@ -2243,7 +2473,6 @@
         );
       };
 
-      // --- Студенты ---
       const handleAddBottomStudent = (e) => {
         if (e) e.preventDefault();
         const cleaned = bottomStudentName.replace(/^\d+[\.\)\-\s]+/, '').trim();
@@ -2314,7 +2543,6 @@
         notify('Студент удален из списка');
       };
 
-      // --- Семестры ---
       const handleCreateSemester = (e) => {
         e.preventDefault();
         if (!newSemStart) {
@@ -2365,7 +2593,6 @@
         notify('Семестр удален');
       };
 
-      // --- Google авторизация ---
       const openGoogleModal = () => {
         setMigrateDataInput(false);
         setShowGoogleModal(true);
@@ -2425,7 +2652,6 @@
         }
       };
 
-      // --- Импорт и очистка .ics ---
       const handleICSFileChange = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -2562,7 +2788,6 @@
         notify('Названия пар очищены');
       };
 
-      // --- Выбор недель для экспорта DOCX / PDF ---
       const selectedWeeksForExport = useMemo(() => {
         if (exportPeriodMode === 'semester') {
           return weeks;
@@ -2593,7 +2818,6 @@
         return `Журнал_посещаемости_${periodTag}_${activeSemester.academicYear.replace('/', '-')}`;
       };
 
-      // Скачивание DOCX
       const handleDownloadDocx = async () => {
         if (selectedWeeksForExport.length === 0) {
           notify('Выберите хотя бы одну неделю для экспорта', 'error');
@@ -2625,7 +2849,6 @@
         }
       };
 
-      // Конвертация и скачивание PDF
       const handleDownloadPdf = async () => {
         if (selectedWeeksForExport.length === 0) {
           notify('Выберите хотя бы одну неделю для экспорта', 'error');
@@ -2662,7 +2885,6 @@
             document.body.removeChild(container);
             notify('Файл PDF успешно создан и скачан');
           } else {
-            // Запасной вариант через системное окно сохранения в PDF
             const printWin = window.open('', '_blank');
             if (printWin) {
               printWin.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>${getExportBaseFileName()}</title></head><body style="margin:0">${htmlContent}</body></html>`);
@@ -2679,7 +2901,6 @@
         }
       };
 
-      // Экспорт CSV
       const handleExportCSV = () => {
         const students = activeSemester.students || [];
         const headers = [
@@ -3400,6 +3621,7 @@
                               const pairLabels = ['1-ая', '2-ая', '3-я', '4-я'];
                               const subjectName =
                                 activeSemester.schedule?.[`${day.dateISO}_${pairNum}`] || '';
+                              const shortSubj = abbreviateSubjectName(subjectName, 14);
 
                               let rightDividerClass = 'divider-pair-right';
                               if (pairNum === 4) {
@@ -3433,7 +3655,7 @@
                                     style={{ color: 'var(--text-muted)' }}
                                     className="text-[10px] font-medium truncate mt-0.5 min-h-[14px]"
                                   >
-                                    {subjectName}
+                                    {shortSubj}
                                   </div>
                                   <div className="flex items-center justify-center gap-0.5 mt-1 opacity-30 group-hover:opacity-100 transition-opacity">
                                     <button
@@ -4090,7 +4312,7 @@
                                           wd.n > 0 ? 'font-bold' : ''
                                         }`}
                                       >
-                                        {wd.n > 0 ? wd.n : '·'}
+                                        {wd.n > 0 ? wd.n : '0'}
                                       </td>
                                       <td
                                         style={
@@ -4105,7 +4327,7 @@
                                           isLastWeek ? 'divider-section-right' : 'divider-day-right'
                                         } ${wd.b > 0 ? 'font-bold' : ''}`}
                                       >
-                                        {wd.b > 0 ? wd.b : '·'}
+                                        {wd.b > 0 ? wd.b : '0'}
                                       </td>
                                     </React.Fragment>
                                   );
@@ -4189,7 +4411,7 @@
                     type="text"
                     value={activeSemester.starostaName || ''}
                     onChange={(e) => updateActiveSemester({ starostaName: e.target.value })}
-                    placeholder="Например: Колобова М.В."
+                    placeholder="Например: Иванов И.И."
                     style={{
                       backgroundColor: 'var(--bg-subhead)',
                       borderColor: 'var(--border-soft)',
@@ -4330,8 +4552,10 @@
                     <strong>1 лист сводной ведомости за семестр</strong>
                   </div>
                   <div>
-                    • Обозначения: <strong>+</strong> (присутствие), <strong>н</strong> (неуваж.),{' '}
-                    <strong>н в кружочке</strong> (болезнь), пустые пары — пусто.
+                    • Названия пар автоматически сокращаются и располагаются вертикально по нижнему краю ячейки.
+                  </div>
+                  <div>
+                    • В сводной ведомости ячейки делятся по диагонали (уваж. / неуваж., 0 если пропусков нет).
                   </div>
                 </div>
 
