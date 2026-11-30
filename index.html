@@ -600,14 +600,15 @@
       // Сначала проверяем составное обозначение «1/2 ИЯ», чтобы оно
       // не распознавалось как «2 ИЯ» и не превращалось в «№ия» или «ВИ/ПИ».
       let langTag = '';
-      const combinedLangMatch = clean.match(/(?:^|\s)1\s*\/\s*2\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
+      const combinedLangMatch = clean.match(/1\s*\/\s*2\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
       const numLangMatch = clean.match(/([1-9])\s*(?:[-–]?\s*й)?\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
-      if (combinedLangMatch) {
+      // Старые варианты обозначения в расписании («№ия» и «ВИ/ПИ»)
+      // приводим к единому виду «1/2 ИЯ».
+      const sharedLangAlias = /№\s*ия|ви\s*\/\s*пи/i.test(clean);
+      if (combinedLangMatch || sharedLangAlias) {
         langTag = '1/2 ИЯ';
       } else if (numLangMatch) {
         langTag = `${numLangMatch[1]}ия`;
-      } else if (/№\s*ия|№ия/i.test(clean)) {
-        langTag = '№ия';
       } else if (/(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i.test(clean)) {
         langTag = 'ия';
       }
