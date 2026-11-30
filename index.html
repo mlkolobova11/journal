@@ -990,6 +990,31 @@
     }
 
 
+    // Индекс отметок строится один раз для объекта attendance,
+    // чтобы не перебирать все записи заново для каждого студента и недели.
+    const attendanceWeekIndexCache = new WeakMap();
+
+    function getAttendanceWeekIndex(attendance) {
+      if (!attendance || typeof attendance !== 'object') return new Set();
+      const cached = attendanceWeekIndexCache.get(attendance);
+      if (cached) return cached;
+
+      const index = new Set();
+      Object.entries(attendance).forEach(([key, status]) => {
+        if (!['N', 'B', 'P'].includes(status)) return;
+        const parts = key.split('_');
+        const pairNum = parts.pop();
+        const dateISO = parts.pop();
+        const studentId = parts.join('_');
+        if (studentId && dateISO && ['1', '2', '3', '4'].includes(pairNum)) {
+          index.add(`${studentId}|${dateISO}`);
+        }
+      });
+
+      attendanceWeekIndexCache.set(attendance, index);
+      return index;
+    }
+
     // Показываем часы за неделю, если неделя уже закончилась
     // или в ней есть хотя бы одна явно внесённая отметка посещаемости.
     function shouldShowWeekSummary(semester, studentId, week) {
@@ -998,24 +1023,10 @@
 
       const weekEnd = new Date(week.days[5].dateObj);
       weekEnd.setHours(0, 0, 0, 0);
-      const weekHasPassed = weekEnd < today;
+      if (weekEnd < today) return true;
 
-      const attendance = semester?.attendance || {};
-      const weekDates = new Set(week.days.map((day) => day.dateISO));
-      const hasEnteredMarks = Object.entries(attendance).some(([key, status]) => {
-        if (!['N', 'B', 'P'].includes(status)) return false;
-
-        const parts = key.split('_');
-        const pairNum = parts.pop();
-        const dateISO = parts.pop();
-        const recordStudentId = parts.join('_');
-
-        return recordStudentId === studentId &&
-          weekDates.has(dateISO) &&
-          ['1', '2', '3', '4'].includes(pairNum);
-      });
-
-      return weekHasPassed || hasEnteredMarks;
+      const attendanceIndex = getAttendanceWeekIndex(semester?.attendance);
+      return week.days.some((day) => attendanceIndex.has(`${studentId}|${day.dateISO}`));
     }
 
     function getWeekMonthLabel(week) {
