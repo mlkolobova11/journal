@@ -983,6 +983,35 @@
       };
     }
 
+
+    // Показываем часы за неделю, если неделя уже закончилась
+    // или в ней есть хотя бы одна явно внесённая отметка посещаемости.
+    function shouldShowWeekSummary(semester, studentId, week) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const weekEnd = new Date(week.days[5].dateObj);
+      weekEnd.setHours(0, 0, 0, 0);
+      const weekHasPassed = weekEnd < today;
+
+      const attendance = semester?.attendance || {};
+      const weekDates = new Set(week.days.map((day) => day.dateISO));
+      const hasEnteredMarks = Object.entries(attendance).some(([key, status]) => {
+        if (!['N', 'B', 'P'].includes(status)) return false;
+
+        const parts = key.split('_');
+        const pairNum = parts.pop();
+        const dateISO = parts.pop();
+        const recordStudentId = parts.join('_');
+
+        return recordStudentId === studentId &&
+          weekDates.has(dateISO) &&
+          ['1', '2', '3', '4'].includes(pairNum);
+      });
+
+      return weekHasPassed || hasEnteredMarks;
+    }
+
     function getWeekMonthLabel(week) {
       const m1 = MONTHS_FULL_NOM[week.days[0].dateObj.getMonth()];
       const m2 = MONTHS_FULL_NOM[week.days[5].dateObj.getMonth()];
@@ -1139,6 +1168,9 @@
             if (!st) {
               return `<td class="diag-cell"></td>`;
             }
+            if (!shouldShowWeekSummary(semester, st.id, w)) {
+              return `<td class="diag-cell"></td>`;
+            }
             const bVal = stStat?.weeks[w.weekNum]?.b ?? 0;
             const nVal = stStat?.weeks[w.weekNum]?.n ?? 0;
             return `
@@ -1165,15 +1197,7 @@
           `
           : `<td class="diag-cell"></td>`;
 
-        const noteText =
-          st && stStat
-            ? [
-                stStat.semB > 0 ? `мед. справка: ${stStat.semB} ч.` : '',
-                stStat.semN > 0 ? `б/у: ${stStat.semN} ч.` : '',
-              ]
-                .filter(Boolean)
-                .join(', ')
-            : '';
+        const noteText = '';
 
         return `
           <tr>
@@ -1972,14 +1996,14 @@
         ),
       });
 
-      const buildDiagonalHoursCell = (widthDxa, excHours, unexcHours, hasStudent) => {
+      const buildDiagonalHoursCell = (widthDxa, excHours, unexcHours, hasStudent, showValues = true) => {
         return new TableCell({
           width: { size: widthDxa, type: WidthType.DXA },
           borders: diagCellBorders,
           shading: noShading,
           verticalAlign: VerticalAlign.CENTER,
           margins: { top: 15, bottom: 15, left: 35, right: 35 },
-          children: hasStudent
+          children: hasStudent && showValues
             ? [
                 new Paragraph({
                   alignment: AlignmentType.LEFT,
@@ -2006,15 +2030,7 @@
         const st = students[idx];
         const fioText = st ? `${idx + 1}. ${st.name}` : `${idx + 1}.`;
         const stStat = st ? stats.byStudent[st.id] : null;
-        const noteText =
-          st && stStat
-            ? [
-                stStat.semB > 0 ? `мед. справка: ${stStat.semB} ч.` : '',
-                stStat.semN > 0 ? `б/у: ${stStat.semN} ч.` : '',
-              ]
-                .filter(Boolean)
-                .join(', ')
-            : '';
+        const noteText = '';
 
         return new TableRow({
           height: { value: 460, rule: 'exact' },
@@ -2038,7 +2054,8 @@
                 weekColWidth,
                 stStat?.weeks[w.weekNum]?.b ?? 0,
                 stStat?.weeks[w.weekNum]?.n ?? 0,
-                Boolean(st)
+                Boolean(st),
+                Boolean(st && shouldShowWeekSummary(semester, st.id, w))
               )
             ),
             buildDiagonalHoursCell(
