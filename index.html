@@ -1,1150 +1,3643 @@
-                                }`}
-                              >
-                                <div className="text-[11px] font-semibold uppercase tracking-wider opacity-80">
-                                  {day.fullName}
-                                </div>
-                                <div className="text-xs font-bold mt-0.5">{day.dateNumeric}</div>
-                              </th>
-                            );
-                          })}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Журнал Старосты — Учет посещаемости</title>
 
-                          <th
-                            colSpan={2}
-                            style={{
-                              backgroundColor: 'var(--bg-sum-week)',
-                              color: 'var(--text-secondary)',
-                            }}
-                            className="sticky-right-1-header px-2 py-3 text-center text-[11px] font-bold uppercase tracking-wider head-border-bottom divider-section-left"
-                          >
-                            Всего пропущено
-                          </th>
-                        </tr>
+  <link rel="apple-touch-icon" href="8E902745-03F8-4718-9F08-BE404748B533.jpeg" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#654836" />
 
-                        <tr>
-                          {currentWeek.days.flatMap((day, dIdx) => {
-                            const isLastDay = dIdx === currentWeek.days.length - 1;
-                            return [1, 2, 3, 4].map((pairNum, pIdx) => {
-                              const isLastPair = pIdx === 3;
-                              const rawSubj = (activeSemester.schedule?.[`${day.dateISO}_${pairNum}`] || '').trim();
-                              const shortSubj = abbreviateSubjectName(rawSubj, 14);
-                              const active = isPairActive(activeSemester, day.dateISO, pairNum);
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <!-- Библиотеки для генерации DOCX и PDF прямо в браузере -->
+  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
-                              return (
-                                <th
-                                  key={`${day.dateISO}_${pairNum}`}
-                                  style={{
-                                    backgroundColor: 'var(--bg-subhead)',
-                                    color: 'var(--text-secondary)',
-                                  }}
-                                  className={`px-1 py-1.5 text-center font-medium head-border-bottom ${
-                                    isLastPair ? (isLastDay ? 'divider-section-right' : 'divider-day-right') : 'divider-pair-right'
-                                  }`}
-                                >
-                                  <div className="flex flex-col items-center gap-0.5">
-                                    <span className="text-[10px] font-bold opacity-60">{pairNum}</span>
-                                    {shortSubj ? (
-                                      <span
-                                        title={rawSubj}
-                                        style={{
-                                          writingMode: 'vertical-rl',
-                                          transform: 'rotate(180deg)',
-                                          textOrientation: 'mixed',
-                                          height: '52px',
-                                          fontSize: '10px',
-                                          lineHeight: '1.05',
-                                          fontWeight: 600,
-                                          letterSpacing: '-0.01em',
-                                          whiteSpace: 'nowrap',
-                                          overflow: 'hidden',
-                                          color: active ? 'var(--text-secondary)' : 'var(--text-faint)',
-                                        }}
-                                        className="truncate"
-                                      >
-                                        {shortSubj}
-                                      </span>
-                                    ) : (
-                                      <span
-                                        style={{ color: 'var(--empty-dash)' }}
-                                        className="text-xs leading-none h-[52px] flex items-center"
-                                      >
-                                        —
-                                      </span>
-                                    )}
-                                  </div>
-                                </th>
-                              );
-                            });
-                          })}
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* ТЕПЛАЯ КОРИЧНЕВАЯ ТЕМА (ПО УМОЛЧАНИЮ) */
+    :root,
+    [data-theme='warm'] {
+      --bg-page: #FAF8F5;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F4EFE6;
+      --bg-head: #F4EFE6;
+      --bg-subhead: #FAF8F5;
+      --bg-row-hover: #FAF8F5;
+      --bg-sum-week: #EFE6DA;
+      --bg-sum-sem: #E6D8C7;
+      --bg-cell-sum-week: #FAF8F5;
+      --bg-cell-sum-week-hover: #F4EFE6;
+      --bg-cell-sum-sem: #F4EFE6;
+      --bg-cell-sum-sem-hover: #EAE0D2;
+      --text-primary: #3E2F26;
+      --text-secondary: #5C4638;
+      --text-muted: #7A6758;
+      --text-faint: #9C8B7A;
+      --border-soft: #E8DFD3;
+      --border-strong: #D6C7B6;
+      --accent: #5C4638;
+      --accent-hover: #4A372B;
+      --accent-text: #FAF8F5;
+      --header-bg: linear-gradient(180deg, #654836 0%, #5E4332 100%);
+      --header-border: #463022;
+      --header-text: #FBF7F2;
+      --header-subtext: #EAD8C8;
+      --header-pill: rgba(115, 84, 64, 0.85);
+      --header-pill-border: rgba(150, 114, 90, 0.65);
+      --header-pill-hover: #82604A;
+      --header-active-bg: #FBF7F2;
+      --header-active-text: #493325;
+      --header-shadow: 0 3px 16px rgba(70, 48, 34, 0.14), inset 0 -1px 0 rgba(251, 247, 242, 0.08);
+      --overlay-bg: rgba(62, 47, 38, 0.35);
+      --scroll-track: #F4EFE6;
+      --scroll-thumb: #D0C2B0;
+      --scroll-thumb-hover: #B3A18B;
 
-                          <th
-                            style={{
-                              backgroundColor: 'var(--bg-sum-week)',
-                              color: 'var(--text-secondary)',
-                            }}
-                            className="sticky-right-1-header px-2 py-2 text-center text-[11px] font-semibold head-border-bottom divider-section-left"
-                          >
-                            За неделю
-                          </th>
-                          <th
-                            style={{
-                              backgroundColor: 'var(--bg-sum-sem)',
-                              color: 'var(--text-secondary)',
-                            }}
-                            className="sticky-right-2-header px-2 py-2 text-center text-[11px] font-semibold head-border-bottom"
-                          >
-                            С начала периода
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredStudents.length === 0 ? (
-                          <tr>
-                            <td
-                              colSpan={26}
-                              style={{ color: 'var(--text-muted)' }}
-                              className="px-4 py-12 text-center text-sm"
-                            >
-                              {activeSemester.students?.length === 0
-                                ? 'Список студентов пуст. Добавьте студентов через кнопку "+ Вставить список" или поле внизу.'
-                                : 'Студенты не найдены по вашему запросу.'}
-                            </td>
-                          </tr>
-                        ) : (
-                          filteredStudents.map((student, sIdx) => {
-                            const stStat = stats.byStudent[student.id];
-                            const wStat = stStat?.weeks[currentWeek.weekNum] || { total: 0, cumulative: 0 };
-                            const realIdx = (activeSemester.students || []).findIndex((s) => s.id === student.id);
+      --divider-day: #9E8368;
+      --divider-pair: #E4D9C9;
+      --divider-section: #8A6D52;
 
-                            return (
-                              <tr key={student.id} className="group">
-                                <td
-                                  style={{
-                                    ...fioStickyColStyle,
-                                    backgroundColor: 'var(--bg-surface)',
-                                    color: 'var(--text-primary)',
-                                  }}
-                                  className="sticky-left px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm cell-border-bottom divider-section-right"
-                                >
-                                  <div className="flex items-center justify-between gap-1">
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      <span style={{ color: 'var(--text-faint)' }} className="text-[11px] font-semibold shrink-0 w-5 text-right">
-                                        {realIdx + 1}.
-                                      </span>
-                                      <span
-                                        className="font-medium truncate"
-                                        title={student.name}
-                                      >
-                                        {student.name}
-                                      </span>
-                                    </div>
-                                    <div className="hidden group-hover:flex items-center gap-0.5 shrink-0">
-                                      <button
-                                        onClick={() => setEditingStudent({ id: student.id, name: student.name })}
-                                        title="Редактировать ФИО"
-                                        style={{ color: 'var(--text-muted)' }}
-                                        className="p-1 rounded-md hover:bg-black/5 text-[11px] cursor-pointer"
-                                      >
-                                        ✎
-                                      </button>
-                                      <button
-                                        onClick={() => setConfirmDeleteStudentId(student.id)}
-                                        title="Удалить студента"
-                                        style={{ color: 'var(--absent-n-text)' }}
-                                        className="p-1 rounded-md hover:bg-black/5 text-[11px] cursor-pointer"
-                                      >
-                                        ✕
-                                      </button>
-                                    </div>
-                                  </div>
-                                </td>
+      --present-bg: #F7FAF7;
+      --present-hover: #EBF5EC;
+      --present-border: #DCEADC;
+      --present-text: #3B6E46;
+      --absent-n-bg: #FCEBE9;
+      --absent-n-hover: #F9D8D4;
+      --absent-n-border: #F2C2BC;
+      --absent-n-text: #B83227;
+      --absent-b-bg: #FEF5E6;
+      --absent-b-hover: #FCE9C7;
+      --absent-b-border: #F3D8A8;
+      --absent-b-text: #9A6314;
+      --empty-cell-bg: #FBF9F6;
+      --empty-cell-border: #EAE2D7;
+      --empty-dash: #C9B9A6;
+    }
 
-                                {currentWeek.days.flatMap((day, dIdx) => {
-                                  const isLastDay = dIdx === currentWeek.days.length - 1;
-                                  return [1, 2, 3, 4].map((pairNum, pIdx) => {
-                                    const isLastPair = pIdx === 3;
-                                    const status = getEffectiveCellStatus(activeSemester, student.id, day.dateISO, pairNum);
-                                    const active = isPairActive(activeSemester, day.dateISO, pairNum);
-                                    const key = `${student.id}_${day.dateISO}_${pairNum}`;
+    /* ХОЛОДНАЯ СИНЕ-ГОЛУБАЯ ТЕМА */
+    [data-theme='cool'] {
+      --bg-page: #F2F7FB;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #E6F0F8;
+      --bg-head: #E2EEF8;
+      --bg-subhead: #F4F9FD;
+      --bg-row-hover: #F2F8FD;
+      --bg-sum-week: #DCEAF6;
+      --bg-sum-sem: #CEE2F2;
+      --bg-cell-sum-week: #F2F8FD;
+      --bg-cell-sum-week-hover: #E5F0FA;
+      --bg-cell-sum-sem: #E6F0F8;
+      --bg-cell-sum-sem-hover: #D8E7F4;
+      --text-primary: #16324A;
+      --text-secondary: #224B6E;
+      --text-muted: #4D718F;
+      --text-faint: #7898B2;
+      --border-soft: #CFE0EE;
+      --border-strong: #B4CEE2;
+      --accent: #1D5D8C;
+      --accent-hover: #16496F;
+      --accent-text: #F5FAFF;
+      --header-bg: linear-gradient(180deg, #1B4F78 0%, #164266 100%);
+      --header-border: #10324E;
+      --header-text: #F2F8FD;
+      --header-subtext: #C5DEF2;
+      --header-pill: rgba(34, 92, 138, 0.85);
+      --header-pill-border: rgba(84, 146, 194, 0.6);
+      --header-pill-hover: #286B9F;
+      --header-active-bg: #F2F8FD;
+      --header-active-text: #143C5C;
+      --header-shadow: 0 3px 16px rgba(16, 50, 78, 0.16), inset 0 -1px 0 rgba(242, 248, 253, 0.08);
+      --overlay-bg: rgba(22, 50, 74, 0.35);
+      --scroll-track: #E6F0F8;
+      --scroll-thumb: #B2CCE0;
+      --scroll-thumb-hover: #8EB2CE;
 
-                                    let bg = 'var(--empty-cell-bg)';
-                                    let border = 'var(--empty-cell-border)';
-                                    let txtColor = 'var(--empty-dash)';
-                                    let label = '—';
-                                    let hoverBg = 'var(--bg-row-hover)';
+      --divider-day: #4D82AD;
+      --divider-pair: #D5E4F0;
+      --divider-section: #376B96;
 
-                                    if (status === 'P') {
-                                      bg = 'var(--present-bg)';
-                                      border = 'var(--present-border)';
-                                      txtColor = 'var(--present-text)';
-                                      label = '+';
-                                      hoverBg = 'var(--present-hover)';
-                                    } else if (status === 'N') {
-                                      bg = 'var(--absent-n-bg)';
-                                      border = 'var(--absent-n-border)';
-                                      txtColor = 'var(--absent-n-text)';
-                                      label = 'Н';
-                                      hoverBg = 'var(--absent-n-hover)';
-                                    } else if (status === 'B') {
-                                      bg = 'var(--absent-b-bg)';
-                                      border = 'var(--absent-b-border)';
-                                      txtColor = 'var(--absent-b-text)';
-                                      label = 'Б';
-                                      hoverBg = 'var(--absent-b-hover)';
-                                    }
+      --present-bg: #F2FAF6;
+      --present-hover: #E2F4EA;
+      --present-border: #CBE6D7;
+      --present-text: #276B46;
+      --absent-n-bg: #FDECEB;
+      --absent-n-hover: #FAD8D5;
+      --absent-n-border: #F3C1BD;
+      --absent-n-text: #B93227;
+      --absent-b-bg: #FEF6E7;
+      --absent-b-hover: #FCEAC7;
+      --absent-b-border: #F2D8A7;
+      --absent-b-text: #9A6414;
+      --empty-cell-bg: #F7FBFE;
+      --empty-cell-border: #DCE8F2;
+      --empty-dash: #9BB7CE;
+    }
 
-                                    return (
-                                      <td
-                                        key={key}
-                                        style={{ backgroundColor: 'var(--bg-surface)' }}
-                                        className={`px-0.5 py-1 text-center cell-border-bottom ${
-                                          isLastPair ? (isLastDay ? 'divider-section-right' : 'divider-day-right') : 'divider-pair-right'
-                                        }`}
-                                      >
-                                        <button
-                                          onClick={() => handleToggleCell(student.id, day.dateISO, pairNum)}
-                                          style={{
-                                            backgroundColor: bg,
-                                            borderColor: border,
-                                            color: txtColor,
-                                          }}
-                                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = hoverBg; }}
-                                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = bg; }}
-                                          className={`att-btn w-7 h-7 sm:w-8 sm:h-8 rounded-md border font-bold text-xs flex items-center justify-center mx-auto ${
-                                            status === 'B' ? 'ring-1 ring-inset ring-current' : ''
-                                          }`}
-                                          title={`${day.fullName} ${day.dateNumeric}, пара ${pairNum}${rawSubjLabel(activeSemester, day.dateISO, pairNum)}`}
-                                        >
-                                          {label}
-                                        </button>
-                                      </td>
-                                    );
-                                  });
-                                })}
+    /* ТЕМНАЯ ТЕМА */
+    [data-theme='dark'] {
+      --bg-page: #12151B;
+      --bg-surface: #1A1F28;
+      --bg-subtle: #232A36;
+      --bg-head: #222936;
+      --bg-subhead: #1C222C;
+      --bg-row-hover: #202632;
+      --bg-sum-week: #262F3E;
+      --bg-sum-sem: #2C3749;
+      --bg-cell-sum-week: #1E2430;
+      --bg-cell-sum-week-hover: #252D3C;
+      --bg-cell-sum-sem: #232B39;
+      --bg-cell-sum-sem-hover: #2A3446;
+      --text-primary: #E9EEF5;
+      --text-secondary: #C8D3E2;
+      --text-muted: #93A2B8;
+      --text-faint: #68768C;
+      --border-soft: #2E3746;
+      --border-strong: #3E4A5E;
+      --accent: #3B82F6;
+      --accent-hover: #2563EB;
+      --accent-text: #FFFFFF;
+      --header-bg: linear-gradient(180deg, #181D26 0%, #131720 100%);
+      --header-border: #2A3342;
+      --header-text: #F1F5F9;
+      --header-subtext: #94A3B8;
+      --header-pill: rgba(39, 48, 63, 0.9);
+      --header-pill-border: rgba(66, 80, 102, 0.7);
+      --header-pill-hover: #323E52;
+      --header-active-bg: #3B82F6;
+      --header-active-text: #FFFFFF;
+      --header-shadow: 0 3px 16px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+      --overlay-bg: rgba(7, 9, 13, 0.65);
+      --scroll-track: #1A1F28;
+      --scroll-thumb: #364152;
+      --scroll-thumb-hover: #4A586E;
 
-                                <td
-                                  style={{
-                                    backgroundColor: 'var(--bg-cell-sum-week)',
-                                    color: 'var(--text-primary)',
-                                  }}
-                                  className="sticky-right-1 px-2 py-1.5 text-center text-xs sm:text-sm font-semibold cell-border-bottom divider-section-left"
-                                >
-                                  {shouldShowWeekSummary(activeSemester, student.id, currentWeek) ? (
-                                    <span className="tabular-nums">{wStat.total || 0}</span>
-                                  ) : (
-                                    <span style={{ color: 'var(--text-faint)' }} className="text-[11px]">—</span>
-                                  )}
-                                </td>
-                                <td
-                                  style={{
-                                    backgroundColor: 'var(--bg-cell-sum-sem)',
-                                    color: 'var(--text-primary)',
-                                  }}
-                                  className="sticky-right-2 px-2 py-1.5 text-center text-xs sm:text-sm font-semibold cell-border-bottom"
-                                >
-                                  {shouldShowWeekSummary(activeSemester, student.id, currentWeek) ? (
-                                    <span className="tabular-nums">{wStat.cumulative || 0}</span>
-                                  ) : (
-                                    <span style={{ color: 'var(--text-faint)' }} className="text-[11px]">—</span>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+      --divider-day: #5C6E8A;
+      --divider-pair: #2A3342;
+      --divider-section: #6E84A6;
 
-                  {/* Поле добавления студента внизу таблицы */}
-                  <form
-                    onSubmit={handleAddBottomStudent}
-                    style={{
-                      backgroundColor: 'var(--bg-subhead)',
-                      borderColor: 'var(--border-soft)',
-                    }}
-                    className="border-t rounded-b-2xl px-3 py-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
-                  >
-                    <input
-                      ref={bottomInputRef}
-                      type="text"
-                      value={bottomStudentName}
-                      onChange={(e) => setBottomStudentName(e.target.value)}
-                      placeholder="Добавить студента в конец списка (ФИО)..."
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        borderColor: 'var(--border-soft)',
-                        color: 'var(--text-primary)',
-                      }}
-                      className="flex-1 px-3 py-2 rounded-xl border text-xs sm:text-sm focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
-                      className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0"
-                    >
-                      + Добавить
-                    </button>
-                  </form>
-                </div>
+      --present-bg: rgba(34, 197, 94, 0.12);
+      --present-hover: rgba(34, 197, 94, 0.22);
+      --present-border: rgba(34, 197, 94, 0.32);
+      --present-text: #4ADE80;
+      --absent-n-bg: rgba(239, 68, 68, 0.16);
+      --absent-n-hover: rgba(239, 68, 68, 0.26);
+      --absent-n-border: rgba(239, 68, 68, 0.38);
+      --absent-n-text: #F87171;
+      --absent-b-bg: rgba(245, 158, 11, 0.16);
+      --absent-b-hover: rgba(245, 158, 11, 0.26);
+      --absent-b-border: rgba(245, 158, 11, 0.38);
+      --absent-b-text: #FBBF24;
+      --empty-cell-bg: rgba(255, 255, 255, 0.02);
+      --empty-cell-border: #28303E;
+      --empty-dash: #4B576B;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .journal-header {
+      background: var(--header-bg);
+      border-bottom: 1px solid var(--header-border);
+      box-shadow: var(--header-shadow);
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--scroll-track);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--scroll-thumb);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--scroll-thumb-hover);
+    }
+
+    .table-scroll-area {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: visible;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      scrollbar-width: thin;
+    }
+    .sticky-thead {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+    }
+    .sticky-left {
+      position: sticky;
+      left: 0;
+      z-index: 20;
+    }
+    .sticky-left-header {
+      position: sticky;
+      left: 0;
+      top: 0;
+      z-index: 35;
+    }
+    .sticky-right-1 {
+      position: sticky;
+      right: 92px;
+      z-index: 15;
+    }
+    .sticky-right-2 {
+      position: sticky;
+      right: 0;
+      z-index: 15;
+    }
+    .sticky-right-1-header {
+      position: sticky;
+      right: 92px;
+      top: 0;
+      z-index: 30;
+    }
+    .sticky-right-2-header {
+      position: sticky;
+      right: 0;
+      top: 0;
+      z-index: 30;
+    }
+
+    .fio-resize-handle {
+      position: absolute;
+      top: 0;
+      right: -6px;
+      width: 14px;
+      height: 100%;
+      cursor: col-resize;
+      touch-action: none;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .fio-resize-handle::after {
+      content: '';
+      width: 3px;
+      height: 24px;
+      border-radius: 9999px;
+      background-color: var(--divider-section);
+      opacity: 0.45;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .fio-resize-handle:hover::after,
+    .fio-resize-handle.is-resizing::after {
+      opacity: 1;
+      transform: scaleX(1.3);
+    }
+
+    .divider-section-right {
+      border-right: 2px solid var(--divider-section) !important;
+    }
+    .divider-section-left {
+      border-left: 2px solid var(--divider-section) !important;
+    }
+    .divider-day-right {
+      border-right: 2px solid var(--divider-day) !important;
+    }
+    .divider-pair-right {
+      border-right: 1px solid var(--divider-pair) !important;
+    }
+    .cell-border-bottom {
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .head-border-bottom {
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    .att-btn {
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .att-btn:active {
+      transform: scale(0.9);
+    }
+
+    @media (max-width: 768px) {
+      .sticky-right-1,
+      .sticky-right-2,
+      .sticky-right-1-header,
+      .sticky-right-2-header {
+        position: static;
+      }
+      .fio-resize-handle::after {
+        opacity: 0.75;
+        height: 28px;
+      }
+    }
+
+    html {
+      width: 100%;
+      overflow-x: clip;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: clip;
+    }
+
+    #root,
+    #root > div {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .table-scroll-area table {
+      width: max-content;
+      min-width: 100%;
+      table-layout: auto;
+    }
+
+    button,
+    select,
+    input,
+    textarea {
+      touch-action: manipulation;
+    }
+
+    @media (max-width: 900px) {
+      .journal-header > div {
+        height: auto;
+        min-height: 4rem;
+        padding-top: 0.6rem;
+        padding-bottom: 0.6rem;
+        flex-wrap: wrap;
+        row-gap: 0.6rem;
+      }
+
+      .journal-header > div > nav,
+      .journal-header > div > div:nth-child(2) {
+        order: 3;
+        flex: 1 1 100%;
+        width: 100%;
+        min-width: 0;
+      }
+
+      .journal-header > div > div:last-child {
+        order: 2;
+        margin-left: auto;
+        max-width: 100%;
+      }
+
+      .journal-header > div > div:nth-child(2) {
+        overflow-x: auto;
+        padding-bottom: 0.2rem;
+        scrollbar-width: thin;
+      }
+
+      main {
+        min-width: 0;
+      }
+
+      .sticky-right-1,
+      .sticky-right-2,
+      .sticky-right-1-header,
+      .sticky-right-2-header {
+        position: static;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .journal-header > div {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+      }
+
+      main {
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+        padding-top: 0.75rem !important;
+        padding-bottom: 1rem !important;
+      }
+
+      .journal-header > div > div:first-child {
+        gap: 0.5rem;
+      }
+
+      .journal-header > div > div:last-child {
+        gap: 0.35rem;
+      }
+
+      .journal-header button {
+        min-height: 38px;
+      }
+
+      .table-scroll-area table {
+        min-width: max-content;
+      }
+
+      .table-scroll-area th,
+      .table-scroll-area td {
+        white-space: nowrap;
+      }
+
+      .table-scroll-area .sticky-left,
+      .table-scroll-area .sticky-left-header {
+        left: 0;
+      }
+
+      .table-scroll-area .sticky-left-header {
+        z-index: 36;
+      }
+
+      .table-scroll-area .sticky-left {
+        z-index: 21;
+      }
+
+      .fixed.inset-0 {
+        padding: max(0.65rem, env(safe-area-inset-top))
+                 0.65rem
+                 max(0.65rem, env(safe-area-inset-bottom));
+        align-items: center;
+        overflow-y: auto;
+      }
+
+      .fixed.inset-0 > div {
+        width: 100%;
+        max-width: 100%;
+        max-height: calc(100dvh - 1.3rem);
+        overflow-y: auto;
+        padding: 1rem !important;
+        border-radius: 1.25rem;
+      }
+
+      .fixed.inset-0 [class~="grid-cols-2"] {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .fixed.bottom-5.right-5 {
+        left: 0.75rem;
+        right: 0.75rem;
+        bottom: max(0.75rem, env(safe-area-inset-bottom));
+        max-width: none;
+        width: auto;
+        justify-content: flex-start;
+      }
+
+      input,
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .journal-header > div > div:last-child {
+        width: 100%;
+        justify-content: space-between;
+        margin-left: 0;
+      }
+
+      .journal-header > div > div:last-child > div:first-child button {
+        padding-left: 0.4rem;
+        padding-right: 0.4rem;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+  <div id="root" class="flex-1 flex flex-col"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBULlv3srCAApP6SmSX6-sNi7D4NgpLpog",
+      authDomain: "journalmslu.firebaseapp.com",
+      projectId: "journalmslu",
+      storageBucket: "journalmslu.firebasestorage.app",
+      messagingSenderId: "990514276805",
+      appId: "1:990514276805:web:7c599e125379eaed3a03ac"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const firebaseAuth = firebase.auth();
+    const firebaseDb = firebase.firestore();
+    const googleProvider = new firebase.auth.GoogleAuthProvider();
+
+    function normalizeJournalData(value) {
+      const parsed = value && typeof value === 'object' ? value : createInitialData();
+      return {
+        ...parsed,
+        semesters: (parsed.semesters || []).map((semester) => ({
+          ...semester,
+          weeksCount: Math.max(DEFAULT_WEEKS, Number(semester.weeksCount) || DEFAULT_WEEKS),
+          starostaName: semester.starostaName || '',
+          schedule: semester.schedule || {},
+          attendance: semester.attendance || {},
+          students: semester.students || [],
+        })),
+      };
+    }
+
+    const DAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+    const DAYS_FULL = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+    const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+    const MONTHS_FULL_NOM = [
+      'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
+      'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'
+    ];
+    const DEFAULT_WEEKS = 20;
+    const THEME_STORAGE_KEY = 'starosta_journal_theme_v1';
+    const FIO_WIDTH_STORAGE_KEY = 'starosta_journal_fio_width_v1';
+
+    const THEMES = [
+      { id: 'warm', label: 'Теплая', dot: '#C49A6C' },
+      { id: 'cool', label: 'Холодная', dot: '#5BA4DF' },
+      { id: 'dark', label: 'Темная', dot: '#3B82F6' },
+    ];
+
+    // Максимальное сокращение названий предметов:
+    // "практическая фонетика 1ия" -> "ПФ 1ИЯ"
+    // "практикум по устной..." -> "ПУиПК" (или "ПУиПК 2ИЯ", если указан язык)
+    function abbreviateSubjectName(rawName, maxLen = 14) {
+      const clean = String(rawName || '').replace(/\s+/g, ' ').trim();
+      if (!clean) return '';
+
+      const lower = clean.toLowerCase();
+
+      // 1. Определяем обозначение иностранного языка
+      let langTag = '';
+
+      // Ищем "первый иностранный язык" и "второй иностранный язык"
+      if (/перв\w*\s+иностранн\w*\s+язык/i.test(clean)) {
+        langTag = '1ИЯ';
+      } else if (/втор\w*\s+иностранн\w*\s+язык/i.test(clean)) {
+        langTag = '2ИЯ';
+      }
+      // Составное обозначение "1/2 ИЯ"
+      else if (/1\s*\/\s*2\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i.test(clean)) {
+        langTag = '1/2 ИЯ';
+      }
+      // "1 ИЯ", "2 ИЯ" и т.д.
+      else {
+        const numLangMatch = clean.match(/([1-9])\s*(?:[-–]?\s*й)?\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
+        if (numLangMatch) {
+          langTag = `${numLangMatch[1]}ИЯ`;
+        }
+        // Просто "иностранный язык" без номера
+        else if (/(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i.test(clean)) {
+          langTag = 'ИЯ';
+        }
+      }
+
+      // 2. Сокращаем название предмета
+      if (/практическ\w*\s+фонетик\w*/i.test(lower)) {
+        return langTag ? `ПФ ${langTag}` : 'ПФ';
+      }
+      if (/практикум\s+по\s+устн\w*/i.test(lower) || /устн\w*\s+(?:реч\w*|коммуникац\w*|перевод\w*)/i.test(lower)) {
+        return langTag ? `ПУиПК ${langTag}` : 'ПУиПК';
+      }
+      if (/практическ\w*\s+грамматик\w*/i.test(lower)) {
+        return langTag ? `ПГ ${langTag}` : 'ПГ';
+      }
+      if (/теоретическ\w*\s+грамматик\w*/i.test(lower)) {
+        return langTag ? `ТГ ${langTag}` : 'ТГ';
+      }
+      if (/теоретическ\w*\s+фонетик\w*/i.test(lower)) {
+        return langTag ? `ТФ ${langTag}` : 'ТФ';
+      }
+      if (/лексиколог\w*/i.test(lower)) {
+        return langTag ? `Лекс. ${langTag}` : 'Лекс.';
+      }
+      if (/стилистик\w*/i.test(lower)) {
+        return langTag ? `Стил. ${langTag}` : 'Стил.';
+      }
+      if (/физическ\w*\s+культур\w*/i.test(lower)) {
+        return 'Физ-ра';
+      }
+      if (/истори\w*\s+росси\w*/i.test(lower)) {
+        return 'Ист. Рос.';
+      }
+      if (/безопасност\w*\s+жизнедеятельност\w*/i.test(lower)) {
+        return 'БЖД';
+      }
+      if (/философ\w*/i.test(lower)) {
+        return 'Филос.';
+      }
+      if (/психолог\w*/i.test(lower)) {
+        return 'Психол.';
+      }
+
+      // Общее сокращение многословных названий в аббревиатуру заглавных букв (если слов >= 2)
+      const words = clean
+        .replace(/[()«»".,:;!?/\\-]+/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w && !['по', 'и', 'в', 'на', 'с', 'со', 'из', 'к', 'о', 'об', 'для', 'у'].includes(w.toLowerCase()));
+
+      if (words.length >= 2) {
+        const abbr = words
+          .slice(0, 4)
+          .map((w) => {
+            if (/^\d+$/.test(w)) return w;
+            return w[0].toUpperCase();
+          })
+          .join('');
+        if (abbr.length >= 2 && abbr.length <= maxLen) {
+          return abbr;
+        }
+      }
+
+      if (clean.length <= maxLen) return clean;
+      return clean.slice(0, maxLen - 1).trimEnd() + '.';
+    }
+
+    function parseISODate(isoStr) {
+      if (!isoStr) return new Date(2026, 8, 1);
+      const [y, m, d] = isoStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function toISODate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatRuDateShort(dateObj) {
+      return `${dateObj.getDate()} ${MONTHS_SHORT[dateObj.getMonth()]}`;
+    }
+
+    function formatRuDateNumeric(dateObj) {
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      return `${d}.${m}`;
+    }
+
+    function getMondayOfWeek(dateObj) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const day = d.getDay();
+      const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+      return new Date(d.setDate(diff));
+    }
+
+    function buildSemesterWeeks(startDateStr, totalWeeks = DEFAULT_WEEKS) {
+      const count = Math.max(1, Number(totalWeeks) || DEFAULT_WEEKS);
+      const start = parseISODate(startDateStr);
+      const firstMonday = getMondayOfWeek(start);
+      const weeks = [];
+
+      for (let w = 1; w <= count; w++) {
+        const monday = new Date(firstMonday);
+        monday.setDate(firstMonday.getDate() + (w - 1) * 7);
+        const days = [];
+
+        for (let d = 0; d < 6; d++) {
+          const dayDate = new Date(monday);
+          dayDate.setDate(monday.getDate() + d);
+          days.push({
+            dayIndex: d,
+            shortName: DAYS_SHORT[d],
+            fullName: DAYS_FULL[d],
+            dateISO: toISODate(dayDate),
+            dateNumeric: formatRuDateNumeric(dayDate),
+            dateRuShort: formatRuDateShort(dayDate),
+            dateObj: dayDate,
+          });
+        }
+
+        weeks.push({
+          weekNum: w,
+          rangeLabel: `${days[0].dateRuShort} — ${days[5].dateRuShort}`,
+          days,
+        });
+      }
+      return weeks;
+    }
+
+    function createInitialData() {
+      const fallId = 'sem_2026_fall';
+      const springId = 'sem_2027_spring';
+
+      return {
+        activeSemesterId: fallId,
+        semesters: [
+          {
+            id: fallId,
+            termType: 'Осенний семестр',
+            academicYear: '2026/2027',
+            startDate: '2026-09-01',
+            endDate: '2027-01-17',
+            weeksCount: DEFAULT_WEEKS,
+            starostaName: '',
+            students: [],
+            attendance: {},
+            schedule: {},
+          },
+          {
+            id: springId,
+            termType: 'Весенний семестр',
+            academicYear: '2026/2027',
+            startDate: '2027-02-08',
+            endDate: '2027-06-27',
+            weeksCount: DEFAULT_WEEKS,
+            starostaName: '',
+            students: [],
+            attendance: {},
+            schedule: {},
+          },
+        ],
+      };
+    }
+
+    function isPairActive(semester, dateISO, pairNum) {
+      const schedule = semester?.schedule || {};
+      const hasAnySchedule = Object.keys(schedule).length > 0;
+      if (!hasAnySchedule) return false;
+      return Boolean((schedule[`${dateISO}_${pairNum}`] || '').trim());
+    }
+
+    function getEffectiveCellStatus(semester, studentId, dateISO, pairNum) {
+      const key = `${studentId}_${dateISO}_${pairNum}`;
+      const raw = semester?.attendance?.[key];
+      if (raw === 'N' || raw === 'B' || raw === 'P') return raw;
+      if (raw === 'EMPTY') return 'EMPTY';
+      return isPairActive(semester, dateISO, pairNum) ? 'P' : 'EMPTY';
+    }
+
+    function parseICSDurationMinutes(durStr) {
+      if (!durStr) return 0;
+      const match = durStr.match(/P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?/i);
+      if (!match) return 0;
+      const days = parseInt(match[1] || '0', 10);
+      const hours = parseInt(match[2] || '0', 10);
+      const mins = parseInt(match[3] || '0', 10);
+      return days * 1440 + hours * 60 + mins;
+    }
+
+    function getPairSlotsCountFromDuration(durationMinutes) {
+      if (!durationMinutes || durationMinutes < 135) return 1;
+      if (durationMinutes < 245) return 2;
+      if (durationMinutes < 350) return 3;
+      return 4;
+    }
+
+    function parseICSFile(text) {
+      const unfolded = text.replace(/\r?\n[ \t]/g, '');
+      const lines = unfolded.split(/\r?\n/);
+
+      const events = [];
+      let current = null;
+
+      for (const line of lines) {
+        if (line === 'BEGIN:VEVENT') {
+          current = { exdates: [], rdates: [] };
+        } else if (line === 'END:VEVENT') {
+          if (current && current.dtstart && current.summary) {
+            events.push(current);
+          }
+          current = null;
+        } else if (current) {
+          const idx = line.indexOf(':');
+          if (idx === -1) continue;
+          const rawKey = line.slice(0, idx);
+          const val = line.slice(idx + 1).trim();
+          const key = rawKey.split(';')[0].toUpperCase();
+
+          if (key === 'SUMMARY') {
+            current.summary = val
+              .replace(/\\,/g, ',')
+              .replace(/\\;/g, ';')
+              .replace(/\\n/gi, ' ')
+              .trim();
+          } else if (key === 'DTSTART') {
+            current.dtstart = val;
+          } else if (key === 'DTEND') {
+            current.dtend = val;
+          } else if (key === 'DURATION') {
+            current.duration = val;
+          } else if (key === 'RRULE') {
+            current.rrule = val;
+          } else if (key === 'EXDATE') {
+            val.split(',').forEach((item) => {
+              const clean = item.replace(/[^0-9TZ]/g, '').slice(0, 8);
+              if (clean.length === 8) current.exdates.push(clean);
+            });
+          } else if (key === 'RDATE') {
+            val.split(',').forEach((item) => {
+              const clean = item.trim();
+              if (clean) current.rdates.push(clean);
+            });
+          }
+        }
+      }
+
+      function parseICSTimestamp(ts) {
+        const clean = ts.replace(/[^0-9TZ]/g, '');
+        const y = parseInt(clean.slice(0, 4), 10);
+        const m = parseInt(clean.slice(4, 6), 10) - 1;
+        const d = parseInt(clean.slice(6, 8), 10);
+
+        if (clean.length >= 15 && clean[8] === 'T') {
+          const hh = parseInt(clean.slice(9, 11), 10);
+          const mm = parseInt(clean.slice(11, 13), 10);
+          const ss = parseInt(clean.slice(13, 15), 10);
+          if (clean.endsWith('Z')) {
+            return new Date(Date.UTC(y, m, d, hh, mm, ss));
+          }
+          return new Date(y, m, d, hh, mm, ss);
+        }
+        return new Date(y, m, d, 8, 0, 0);
+      }
+
+      return events.map((ev) => {
+        const startObj = parseICSTimestamp(ev.dtstart);
+        const startMinutes = startObj.getHours() * 60 + startObj.getMinutes();
+
+        let durationMinutes = 90;
+        if (ev.dtend) {
+          const endObj = parseICSTimestamp(ev.dtend);
+          const diff = Math.round((endObj.getTime() - startObj.getTime()) / 60000);
+          if (diff > 0 && diff < 720) {
+            durationMinutes = diff;
+          }
+        } else if (ev.duration) {
+          const parsedDur = parseICSDurationMinutes(ev.duration);
+          if (parsedDur > 0) durationMinutes = parsedDur;
+        }
+
+        const slotsCount = getPairSlotsCountFromDuration(durationMinutes);
+
+        let rruleObj = null;
+        if (ev.rrule) {
+          rruleObj = {};
+          ev.rrule.split(';').forEach((part) => {
+            const [k, v] = part.split('=');
+            if (k && v) rruleObj[k.toUpperCase()] = v.toUpperCase();
+          });
+        }
+
+        let untilDate = null;
+        if (rruleObj && rruleObj.UNTIL) {
+          untilDate = parseICSTimestamp(rruleObj.UNTIL);
+        }
+
+        const rdateObjs = (ev.rdates || []).map(parseICSTimestamp);
+
+        return {
+          summary: ev.summary,
+          startObj,
+          startMinutes,
+          durationMinutes,
+          slotsCount,
+          rrule: rruleObj,
+          untilDate,
+          exdates: ev.exdates || [],
+          rdateObjs,
+        };
+      });
+    }
+
+    function computeSemesterStats(semester, weeks) {
+      const students = semester.students || [];
+      const attendance = semester.attendance || {};
+      const totalWeeks = weeks.length;
+
+      const dateToWeek = {};
+      weeks.forEach((w) => {
+        w.days.forEach((d) => {
+          dateToWeek[d.dateISO] = w.weekNum;
+        });
+      });
+
+      const byStudent = {};
+      students.forEach((st) => {
+        const weekMap = {};
+        for (let w = 1; w <= totalWeeks; w++) {
+          weekMap[w] = { n: 0, b: 0, total: 0, cumulative: 0 };
+        }
+        byStudent[st.id] = {
+          weeks: weekMap,
+          semN: 0,
+          semB: 0,
+          semTotal: 0,
+        };
+      });
+
+      Object.entries(attendance).forEach(([key, status]) => {
+        if (status !== 'N' && status !== 'B') return;
+        const parts = key.split('_');
+        parts.pop();
+        const dateISO = parts.pop();
+        const studentId = parts.join('_');
+
+        const wNum = dateToWeek[dateISO];
+        if (!wNum || !byStudent[studentId]) return;
+
+        const hours = 2;
+        if (status === 'N') {
+          byStudent[studentId].weeks[wNum].n += hours;
+          byStudent[studentId].semN += hours;
+        } else if (status === 'B') {
+          byStudent[studentId].weeks[wNum].b += hours;
+          byStudent[studentId].semB += hours;
+        }
+        byStudent[studentId].weeks[wNum].total += hours;
+        byStudent[studentId].semTotal += hours;
+      });
+
+      students.forEach((st) => {
+        let running = 0;
+        for (let w = 1; w <= totalWeeks; w++) {
+          running += byStudent[st.id].weeks[w].total;
+          byStudent[st.id].weeks[w].cumulative = running;
+        }
+      });
+
+      let groupN = 0;
+      let groupB = 0;
+      Object.values(byStudent).forEach((s) => {
+        groupN += s.semN;
+        groupB += s.semB;
+      });
+
+      return {
+        byStudent,
+        groupTotals: { n: groupN, b: groupB, total: groupN + groupB },
+      };
+    }
+
+
+    // Индекс отметок строится один раз для объекта attendance,
+    // чтобы не перебирать все записи заново для каждого студента и недели.
+    const attendanceWeekIndexCache = new WeakMap();
+
+    function getAttendanceWeekIndex(attendance) {
+      if (!attendance || typeof attendance !== 'object') return new Set();
+      const cached = attendanceWeekIndexCache.get(attendance);
+      if (cached) return cached;
+
+      const index = new Set();
+      Object.entries(attendance).forEach(([key, status]) => {
+        if (!['N', 'B', 'P'].includes(status)) return;
+        const parts = key.split('_');
+        const pairNum = parts.pop();
+        const dateISO = parts.pop();
+        const studentId = parts.join('_');
+        if (studentId && dateISO && ['1', '2', '3', '4'].includes(pairNum)) {
+          index.add(`${studentId}|${dateISO}`);
+        }
+      });
+
+      attendanceWeekIndexCache.set(attendance, index);
+      return index;
+    }
+
+    // Показываем часы за неделю, если неделя уже закончилась
+    // или в ней есть хотя бы одна явно внесённая отметка посещаемости.
+    function shouldShowWeekSummary(semester, studentId, week) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const weekEnd = new Date(week.days[5].dateObj);
+      weekEnd.setHours(0, 0, 0, 0);
+      if (weekEnd < today) return true;
+
+      const attendanceIndex = getAttendanceWeekIndex(semester?.attendance);
+      return week.days.some((day) => attendanceIndex.has(`${studentId}|${day.dateISO}`));
+    }
+
+    function getWeekMonthLabel(week) {
+      const m1 = MONTHS_FULL_NOM[week.days[0].dateObj.getMonth()];
+      const m2 = MONTHS_FULL_NOM[week.days[5].dateObj.getMonth()];
+      return m1 === m2 ? m1 : `${m1} — ${m2}`;
+    }
+
+    // SVG-отрисовка вертикального текста с выравниванием по нижнему краю (надёжно для PDF / html2canvas)
+    function renderPdfVerticalSvg(shortSubj, escapeHtml) {
+      if (!shortSubj) return '';
+      const safe = escapeHtml(shortSubj);
+      return `
+        <svg class="vert-svg" viewBox="0 0 18 52" width="18" height="52" xmlns="http://www.w3.org/2000/svg">
+          <g transform="translate(11, 50) rotate(-90)">
+            <text x="0" y="0" text-anchor="start" font-family="Times New Roman, Times, serif" font-size="7.5" fill="#000000">${safe}</text>
+          </g>
+        </svg>
+      `;
+    }
+
+    // Генерация HTML для PDF (без закраски сводной таблицы, тонкие линии, корректные вертикальные сокращённые названия пар)
+    function buildJournalPrintHTML(semester, allWeeks, selectedWeeksList, stats, starostaName) {
+      const students = semester.students || [];
+      const rowCount = Math.max(20, students.length);
+      const safeStarosta = (starostaName || '').trim();
+
+      const escapeHtml = (str) =>
+        String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+      const weeklyPagesHtml = selectedWeeksList
+        .map((week) => {
+          const monthLabel = getWeekMonthLabel(week);
+          const dayHeaders = week.days
+            .map((d) => `<th colspan="4" class="day-head">${escapeHtml(d.fullName)}</th>`)
+            .join('');
+
+          const dateHeaders = week.days
+            .map((d) => `<th colspan="4" class="date-head">${escapeHtml(d.dateNumeric)}</th>`)
+            .join('');
+
+          const pairHeaders = week.days
+            .map((d) =>
+              [1, 2, 3, 4]
+                .map((p) => {
+                  const rawSubj = (semester.schedule?.[`${d.dateISO}_${p}`] || '').trim();
+                  const shortSubj = abbreviateSubjectName(rawSubj, 14);
+                  return `<th class="pair-head">${renderPdfVerticalSvg(shortSubj, escapeHtml)}</th>`;
+                })
+                .join('')
+            )
+            .join('');
+
+          const studentRows = Array.from({ length: rowCount }, (_, idx) => {
+            const st = students[idx];
+            const fioCell = st ? `${idx + 1}. ${escapeHtml(st.name)}` : `${idx + 1}.`;
+
+            const pairCells = week.days
+              .map((d) =>
+                [1, 2, 3, 4]
+                  .map((p) => {
+                    if (!st) return `<td class="mark-cell"></td>`;
+                    const status = getEffectiveCellStatus(semester, st.id, d.dateISO, p);
+                    if (status === 'P') {
+                      return `<td class="mark-cell">+</td>`;
+                    }
+                    if (status === 'N') {
+                      return `<td class="mark-cell">н</td>`;
+                    }
+                    if (status === 'B') {
+                      return `<td class="mark-cell"><span class="circled-n">н</span></td>`;
+                    }
+                    return `<td class="mark-cell"></td>`;
+                  })
+                  .join('')
+              )
+              .join('');
+
+            const wStat = st ? stats.byStudent[st.id]?.weeks[week.weekNum] : null;
+            const weekTotalStr = st ? String(wStat?.total || 0) : '';
+            const cumTotalStr = st ? String(wStat?.cumulative || 0) : '';
+
+            return `
+              <tr>
+                <td class="fio-cell">${fioCell}</td>
+                ${pairCells}
+                <td class="sum-cell">${weekTotalStr}</td>
+                <td class="sum-cell">${cumTotalStr}</td>
+              </tr>
+            `;
+          }).join('');
+
+          return `
+            <div class="doc-page">
+              <div class="doc-title">II. Сведения о посещаемости занятий обучающимися группы</div>
+              <div class="doc-subtitle">(заполняется старостой группы ежедневно)</div>
+              <div class="doc-meta-line">
+                <span class="meta-bold">Месяц</span>
+                <span class="meta-underline">${escapeHtml(monthLabel)}</span>
               </div>
-            ) : (
-              /* ВКЛАДКА СВОДНОЙ ВЕДОМОСТИ */
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-strong)',
-                }}
-                className="border rounded-2xl shadow-xs"
-              >
-                <div className="table-scroll-area rounded-2xl">
-                  <table className="w-full border-separate border-spacing-0 text-left">
-                    <thead className="sticky-thead">
-                      <tr>
-                        <th
-                          rowSpan={3}
-                          style={{
-                            ...fioStickyColStyle,
-                            backgroundColor: 'var(--bg-head)',
-                            color: 'var(--text-secondary)',
-                          }}
-                          className="sticky-left-header px-2.5 sm:px-4 py-3 text-xs font-bold uppercase tracking-wider divider-section-right head-border-bottom align-bottom"
-                        >
-                          № / ФИО студента
-                        </th>
-                        <th
-                          colSpan={weeks.length}
-                          style={{
-                            backgroundColor: 'var(--bg-head)',
-                            color: 'var(--text-secondary)',
-                          }}
-                          className="px-2 py-2.5 text-center text-[11px] font-bold uppercase tracking-wider head-border-bottom"
-                        >
-                          Пропущено по неделям (Б / Н)
-                        </th>
-                        <th
-                          rowSpan={3}
-                          style={{
-                            backgroundColor: 'var(--bg-sum-sem)',
-                            color: 'var(--text-secondary)',
-                          }}
-                          className="sticky-right-2-header px-2 py-2.5 text-center text-[11px] font-bold uppercase tracking-wider head-border-bottom divider-section-left align-bottom"
-                        >
-                          За семестр (Б / Н)
-                        </th>
-                      </tr>
-                      <tr>
-                        {weeks.map((w) => (
-                          <th
-                            key={w.weekNum}
-                            style={{
-                              backgroundColor: 'var(--bg-subhead)',
-                              color: 'var(--text-primary)',
-                            }}
-                            className="px-1 py-1.5 text-center text-[11px] font-bold head-border-bottom"
-                          >
-                            {w.weekNum}
-                          </th>
-                        ))}
-                      </tr>
-                      <tr>
-                        {weeks.map((w) => (
-                          <th
-                            key={w.weekNum}
-                            style={{
-                              backgroundColor: 'var(--bg-subhead)',
-                              color: 'var(--text-muted)',
-                            }}
-                            className="px-1 py-1 text-center text-[9px] font-medium head-border-bottom"
-                          >
-                            {w.rangeLabel.split(' — ')[0]}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredStudents.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={weeks.length + 2}
-                            style={{ color: 'var(--text-muted)' }}
-                            className="px-4 py-12 text-center text-sm"
-                          >
-                            Список студентов пуст.
-                          </td>
-                        </tr>
-                      ) : (
-                        filteredStudents.map((student, sIdx) => {
-                          const stStat = stats.byStudent[student.id];
-                          const realIdx = (activeSemester.students || []).findIndex((s) => s.id === student.id);
 
-                          return (
-                            <tr key={student.id} className="group">
-                              <td
-                                style={{
-                                  ...fioStickyColStyle,
-                                  backgroundColor: 'var(--bg-surface)',
-                                  color: 'var(--text-primary)',
-                                }}
-                                className="sticky-left px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm cell-border-bottom divider-section-right"
-                              >
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <span style={{ color: 'var(--text-faint)' }} className="text-[11px] font-semibold shrink-0 w-5 text-right">
-                                    {realIdx + 1}.
-                                  </span>
-                                  <span className="font-medium truncate" title={student.name}>
-                                    {student.name}
-                                  </span>
-                                </div>
-                              </td>
+              <table class="journal-table">
+                <thead>
+                  <tr>
+                    <th class="left-label">Дни недели</th>
+                    ${dayHeaders}
+                    <th colspan="2" rowspan="2" class="total-group-head">Всего пропущено:</th>
+                  </tr>
+                  <tr>
+                    <th class="left-label">Дни проведения занятий (число, месяц)</th>
+                    ${dateHeaders}
+                  </tr>
+                  <tr>
+                    <th class="corner-cell">
+                      <div class="corner-top">Часы проведения занятий</div>
+                      <div class="corner-bottom">Фамилия<br/>и инициалы обучающихся</div>
+                    </th>
+                    ${pairHeaders}
+                    <th class="sub-total-head">за текущую<br/>неделю</th>
+                    <th class="sub-total-head">с начала учебного<br/>периода<br/>(нарастающим итогом)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${studentRows}
+                </tbody>
+              </table>
 
-                              {weeks.map((w) => {
-                                const wStat = stStat?.weeks[w.weekNum] || { b: 0, n: 0 };
-                                const show = shouldShowWeekSummary(activeSemester, student.id, w);
-                                return (
-                                  <td
-                                    key={w.weekNum}
-                                    style={{
-                                      backgroundColor: 'var(--bg-cell-sum-week)',
-                                      color: 'var(--text-primary)',
-                                    }}
-                                    className="px-1 py-1.5 text-center text-[11px] font-semibold cell-border-bottom"
-                                  >
-                                    {show ? (
-                                      <span className="tabular-nums inline-flex items-center gap-1">
-                                        <span style={{ color: 'var(--absent-b-text)' }}>{wStat.b || 0}</span>
-                                        <span style={{ color: 'var(--text-faint)' }}>/</span>
-                                        <span style={{ color: 'var(--absent-n-text)' }}>{wStat.n || 0}</span>
-                                      </span>
-                                    ) : (
-                                      <span style={{ color: 'var(--text-faint)' }}>—</span>
-                                    )}
-                                  </td>
-                                );
-                              })}
-
-                              <td
-                                style={{
-                                  backgroundColor: 'var(--bg-cell-sum-sem)',
-                                  color: 'var(--text-primary)',
-                                }}
-                                className="sticky-right-2 px-2 py-1.5 text-center text-xs sm:text-sm font-bold cell-border-bottom divider-section-left"
-                              >
-                                <span className="tabular-nums inline-flex items-center gap-1">
-                                  <span style={{ color: 'var(--absent-b-text)' }}>{stStat?.semB || 0}</span>
-                                  <span style={{ color: 'var(--text-faint)' }}>/</span>
-                                  <span style={{ color: 'var(--absent-n-text)' }}>{stStat?.semN || 0}</span>
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
+              <div class="starosta-block">
+                <div class="starosta-line">
+                  <span>Староста группы</span>
+                  <span class="starosta-underline">${escapeHtml(safeStarosta)}</span>
                 </div>
+                <div class="starosta-caption">(фамилия, инициалы, подпись)</div>
               </div>
-            )}
-          </main>
+            </div>
+          `;
+        })
+        .join('');
 
-          {/* МОДАЛЬНОЕ ОКНО: ВХОД ЧЕРЕЗ GOOGLE */}
-          {showGoogleModal && (
+      // Обязательный финальный лист: IV. Сводная ведомость без заливки, с диагональным делением каждой ячейки
+      const totalWeeks = allWeeks.length;
+      const weekNumHeaders = allWeeks
+        .map((w) => `<th class="sum-week-num">${w.weekNum}</th>`)
+        .join('');
+
+      const summaryRows = Array.from({ length: rowCount }, (_, idx) => {
+        const st = students[idx];
+        const fioCell = st ? `${idx + 1}. ${escapeHtml(st.name)}` : `${idx + 1}.`;
+        const stStat = st ? stats.byStudent[st.id] : null;
+
+        const weekCells = allWeeks
+          .map((w) => {
+            if (!st) {
+              return `<td class="diag-cell"></td>`;
+            }
+            if (!shouldShowWeekSummary(semester, st.id, w)) {
+              return `<td class="diag-cell"></td>`;
+            }
+            const bVal = stStat?.weeks[w.weekNum]?.b ?? 0;
+            const nVal = stStat?.weeks[w.weekNum]?.n ?? 0;
+            return `
+              <td class="diag-cell">
+                <div class="diag-box">
+                  <span class="diag-top">${bVal}</span>
+                  <span class="diag-bot">${nVal}</span>
+                </div>
+              </td>
+            `;
+          })
+          .join('');
+
+        const semBVal = st ? (stStat?.semB ?? 0) : '';
+        const semNVal = st ? (stStat?.semN ?? 0) : '';
+        const semDiagCell = st
+          ? `
+            <td class="diag-cell">
+              <div class="diag-box">
+                <span class="diag-top">${semBVal}</span>
+                <span class="diag-bot">${semNVal}</span>
+              </div>
+            </td>
+          `
+          : `<td class="diag-cell"></td>`;
+
+        const noteText = '';
+
+        return `
+          <tr>
+            <td class="fio-cell">${fioCell}</td>
+            ${weekCells}
+            ${semDiagCell}
+            <td class="note-cell">${escapeHtml(noteText)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const summaryPageHtml = `
+        <div class="doc-page last-page">
+          <div class="doc-title">IV. Сводная ведомость посещаемости занятий обучающимися группы</div>
+          <div class="doc-subtitle">(заполняется старостой группы еженедельно)</div>
+
+          <table class="summary-table">
+            <thead>
+              <tr>
+                <th rowspan="4" class="sum-fio-head">Фамилия и инициалы<br/>обучающегося</th>
+                <th colspan="${totalWeeks + 1}" class="sum-top-head">Всего пропущено учебных часов:</th>
+                <th rowspan="4" class="sum-note-head">Примечания</th>
+              </tr>
+              <tr>
+                <th colspan="${totalWeeks}" class="sum-sub-head">в неделю</th>
+                <th rowspan="3" class="sum-sem-head">За<br/>семестр</th>
+              </tr>
+              <tr>
+                <th colspan="${totalWeeks}" class="sum-sub-head">недели семестра</th>
+              </tr>
+              <tr>
+                ${weekNumHeaders}
+              </tr>
+            </thead>
+            <tbody>
+              ${summaryRows}
+            </tbody>
+          </table>
+
+          <div class="summary-legend">
+            * В каждой ячейке: верхний левый угол — пропуски по уважительной причине (болезнь, ч.), нижний правый угол — по неуважительной причине (ч.).
+          </div>
+
+          <div class="starosta-block">
+            <div class="starosta-line">
+              <span>Староста группы</span>
+              <span class="starosta-underline">${escapeHtml(safeStarosta)}</span>
+            </div>
+            <div class="starosta-caption">(фамилия, инициалы, подпись)</div>
+          </div>
+        </div>
+      `;
+
+      return `
+        <div class="export-root">
+          <style>
+            .export-root {
+              font-family: "Times New Roman", Times, serif;
+              color: #000000;
+              background: #ffffff;
+            }
+            .doc-page {
+              width: 285mm;
+              padding: 4mm 6mm;
+              box-sizing: border-box;
+              page-break-after: always;
+              break-after: page;
+              background: #ffffff;
+            }
+            .doc-page.last-page {
+              page-break-after: auto;
+              break-after: auto;
+            }
+            .doc-title {
+              text-align: center;
+              font-size: 13.5pt;
+              font-weight: bold;
+              line-height: 1.15;
+            }
+            .doc-subtitle {
+              text-align: center;
+              font-size: 10pt;
+              margin-bottom: 3px;
+            }
+            .doc-meta-line {
+              text-align: center;
+              font-size: 11.5pt;
+              margin-bottom: 5px;
+            }
+            .meta-bold {
+              font-weight: bold;
+              margin-right: 8px;
+            }
+            .meta-underline {
+              display: inline-block;
+              min-width: 180px;
+              border-bottom: 0.5pt solid #000000;
+              text-align: center;
+              padding: 0 12px;
+            }
+            .journal-table, .summary-table {
+              width: 100%;
+              border-collapse: collapse;
+              table-layout: fixed;
+              font-size: 9pt;
+              background: #ffffff;
+            }
+            .journal-table th, .journal-table td,
+            .summary-table th, .summary-table td {
+              border: 0.5pt solid #000000;
+              padding: 1px 2px;
+              vertical-align: middle;
+              color: #000000;
+              background: #ffffff !important;
+            }
+            .left-label {
+              width: 50mm;
+              text-align: left;
+              font-weight: normal;
+              padding-left: 4px !important;
+            }
+            .day-head {
+              text-align: center;
+              font-weight: normal;
+              font-size: 9pt;
+            }
+            .date-head {
+              text-align: center;
+              font-weight: normal;
+              font-size: 8.5pt;
+              height: 15px;
+            }
+            .corner-cell {
+              width: 50mm;
+              height: 54px;
+              font-weight: normal;
+            }
+            .corner-top {
+              text-align: right;
+              font-size: 8pt;
+              margin-bottom: 8px;
+            }
+            .corner-bottom {
+              text-align: left;
+              font-size: 8.5pt;
+              line-height: 1.1;
+            }
+            .pair-head {
+              height: 54px;
+              padding: 1px 0 !important;
+              vertical-align: bottom !important;
+              text-align: center;
+              font-weight: normal;
+            }
+            .vert-svg {
+              display: block;
+              margin: 0 auto;
+              width: 18px;
+              height: 52px;
+            }
+            .total-group-head {
+              width: 32mm;
+              text-align: center;
+              font-weight: normal;
+              font-size: 8.5pt;
+            }
+            .sub-total-head {
+              width: 16mm;
+              text-align: center;
+              font-weight: normal;
+              font-size: 7.2pt;
+              line-height: 1.05;
+            }
+            .fio-cell {
+              text-align: left;
+              padding-left: 4px !important;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+              height: 16.5px;
+              font-size: 9pt;
+            }
+            .mark-cell {
+              text-align: center;
+              font-size: 9.5pt;
+              padding: 0 !important;
+            }
+            .circled-n {
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              width: 12.5px;
+              height: 12.5px;
+              border: 0.6pt solid #000000;
+              border-radius: 50%;
+              font-size: 8pt;
+              line-height: 1;
+              box-sizing: border-box;
+            }
+            .sum-cell {
+              text-align: center;
+              font-size: 9pt;
+            }
+            .starosta-block {
+              margin-top: 6px;
+              text-align: center;
+            }
+            .starosta-line {
+              font-size: 11pt;
+            }
+            .starosta-underline {
+              display: inline-block;
+              min-width: 240px;
+              border-bottom: 0.5pt solid #000000;
+              margin-left: 10px;
+              padding: 0 12px;
+              text-align: center;
+            }
+            .starosta-caption {
+              font-size: 8pt;
+              margin-left: 110px;
+            }
+            .sum-fio-head {
+              width: 48mm;
+              text-align: center;
+              font-weight: normal;
+            }
+            .sum-top-head, .sum-sub-head {
+              text-align: center;
+              font-weight: normal;
+            }
+            .sum-week-num {
+              text-align: center;
+              font-weight: normal;
+              font-size: 8pt;
+            }
+            .sum-sem-head {
+              width: 14mm;
+              text-align: center;
+              font-weight: normal;
+              font-size: 8pt;
+            }
+            .sum-note-head {
+              width: 30mm;
+              text-align: center;
+              font-weight: normal;
+            }
+            .diag-cell {
+              padding: 0 !important;
+              height: 18px;
+              background-image: linear-gradient(to top left, transparent calc(50% - 0.35pt), #444444 50%, transparent calc(50% + 0.35pt)) !important;
+            }
+            .diag-box {
+              position: relative;
+              width: 100%;
+              height: 18px;
+              font-size: 6.8pt;
+              line-height: 1;
+            }
+            .diag-top {
+              position: absolute;
+              top: 1.5px;
+              left: 2px;
+            }
+            .diag-bot {
+              position: absolute;
+              bottom: 1.5px;
+              right: 2px;
+            }
+            .note-cell {
+              font-size: 7.5pt;
+              padding-left: 3px !important;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+            .summary-legend {
+              font-size: 7.5pt;
+              margin-top: 3px;
+              color: #222222;
+            }
+          </style>
+          ${weeklyPagesHtml}
+          ${summaryPageHtml}
+        </div>
+      `;
+    }
+
+    // Генерация .docx:
+    // - точные размеры страницы из вашего образца (22780 x 16820 dxa), поля 450 dxa, чтобы лист влезал целиком
+    // - тонкие линии (size: 2), фиксированная ширина колонок (суммарно 21540 dxa)
+    // - максимально сокращённые названия пар вертикально по нижнему краю (btLr + LEFT)
+    // - итоговая сводная таблица без заливки, с диагональным делением ячеек (tr2bl)
+    async function generateJournalDocxBlob(semester, allWeeks, selectedWeeksList, stats, starostaName) {
+      const docxLib = window.docx;
+      if (!docxLib) {
+        throw new Error('Библиотека docx не загрузилась. Проверьте подключение к интернету.');
+      }
+
+      const {
+        Document,
+        Packer,
+        Paragraph,
+        TextRun,
+        Table,
+        TableRow,
+        TableCell,
+        WidthType,
+        TableLayoutType,
+        AlignmentType,
+        VerticalAlign,
+        BorderStyle,
+        PageOrientation,
+        TextDirection,
+      } = docxLib;
+
+      const students = semester.students || [];
+      const rowCount = Math.max(20, students.length);
+      const safeStarosta = (starostaName || '').trim();
+
+      const thinBorder = { style: BorderStyle.SINGLE, size: 2, color: '000000' };
+      const cellBorders = {
+        top: thinBorder,
+        bottom: thinBorder,
+        left: thinBorder,
+        right: thinBorder,
+      };
+      const diagCellBorders = {
+        top: thinBorder,
+        bottom: thinBorder,
+        left: thinBorder,
+        right: thinBorder,
+        tr2bl: { style: BorderStyle.SINGLE, size: 2, color: '444444' },
+      };
+
+      const noShading = { fill: 'auto' };
+
+      const makeRun = (text, opts = {}) =>
+        new TextRun({
+          text: String(text ?? ''),
+          font: 'Times New Roman',
+          size: opts.size || 22,
+          bold: Boolean(opts.bold),
+          underline: opts.underline ? {} : undefined,
+        });
+
+      const sections = [];
+
+      // 3960 + 24 * 600 (14400) + 1380 + 1800 = 21540 dxa (ровно помещается в 22780 - 2*450 = 21880 dxa)
+      const colWidthsWeekly = [
+        3960,
+        ...Array(24).fill(600),
+        1380,
+        1800,
+      ];
+
+      selectedWeeksList.forEach((week) => {
+        const monthLabel = getWeekMonthLabel(week);
+
+        const r0Cells = [
+          new TableCell({
+            width: { size: 3960, type: WidthType.DXA },
+            borders: cellBorders,
+            shading: noShading,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.LEFT,
+                spacing: { before: 0, after: 0 },
+                children: [makeRun('Дни недели', { size: 22 })],
+              }),
+            ],
+          }),
+          ...week.days.map(
+            (d) =>
+              new TableCell({
+                columnSpan: 4,
+                width: { size: 2400, type: WidthType.DXA },
+                borders: cellBorders,
+                shading: noShading,
+                verticalAlign: VerticalAlign.CENTER,
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 0, after: 0 },
+                    children: [makeRun(d.fullName, { size: 22 })],
+                  }),
+                ],
+              })
+          ),
+          new TableCell({
+            columnSpan: 2,
+            rowSpan: 2,
+            width: { size: 3180, type: WidthType.DXA },
+            borders: cellBorders,
+            shading: noShading,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
+                children: [makeRun('Всего пропущено:', { size: 22 })],
+              }),
+            ],
+          }),
+        ];
+
+        const r1Cells = [
+          new TableCell({
+            width: { size: 3960, type: WidthType.DXA },
+            borders: cellBorders,
+            shading: noShading,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.LEFT,
+                spacing: { before: 0, after: 0 },
+                children: [makeRun('Дни проведения занятий (число, месяц)', { size: 21 })],
+              }),
+            ],
+          }),
+          ...week.days.map(
+            (d) =>
+              new TableCell({
+                columnSpan: 4,
+                width: { size: 2400, type: WidthType.DXA },
+                borders: cellBorders,
+                shading: noShading,
+                verticalAlign: VerticalAlign.CENTER,
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 0, after: 0 },
+                    children: [makeRun(d.dateNumeric, { size: 22 })],
+                  }),
+                ],
+              })
+          ),
+        ];
+
+        const r2Cells = [
+          new TableCell({
+            width: { size: 3960, type: WidthType.DXA },
+            borders: cellBorders,
+            shading: noShading,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.RIGHT,
+                spacing: { before: 0, after: 60 },
+                children: [makeRun('Часы проведения занятий', { size: 20 })],
+              }),
+              new Paragraph({
+                alignment: AlignmentType.LEFT,
+                spacing: { before: 60, after: 0 },
+                children: [makeRun('Фамилия и инициалы обучающихся', { size: 20 })],
+              }),
+            ],
+          }),
+          ...week.days.flatMap((d) =>
+            [1, 2, 3, 4].map((p) => {
+              const rawSubj = (semester.schedule?.[`${d.dateISO}_${p}`] || '').trim();
+              const shortSubj = abbreviateSubjectName(rawSubj, 14);
+              return new TableCell({
+                width: { size: 600, type: WidthType.DXA },
+                borders: cellBorders,
+                shading: noShading,
+                textDirection: TextDirection.BOTTOM_TO_TOP_LEFT_TO_RIGHT,
+                verticalAlign: VerticalAlign.CENTER,
+                margins: { top: 40, bottom: 50, left: 20, right: 20 },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.LEFT,
+                    spacing: { before: 0, after: 0 },
+                    children: [makeRun(shortSubj, { size: 16 })],
+                  }),
+                ],
+              });
+            })
+          ),
+          new TableCell({
+            width: { size: 1380, type: WidthType.DXA },
+            borders: cellBorders,
+            shading: noShading,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
+                children: [makeRun('за текущую неделю', { size: 19 })],
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: 1800, type: WidthType.DXA },
+            borders: cellBorders,
+            shading: noShading,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
+                children: [makeRun('с начала учебного периода (нарастающим итогом)', { size: 18 })],
+              }),
+            ],
+          }),
+        ];
+
+        const bodyRows = Array.from({ length: rowCount }, (_, idx) => {
+          const st = students[idx];
+          const fioText = st ? `${idx + 1}. ${st.name}` : `${idx + 1}.`;
+          const wStat = st ? stats.byStudent[st.id]?.weeks[week.weekNum] : null;
+
+          const cells = [
+            new TableCell({
+              width: { size: 3960, type: WidthType.DXA },
+              borders: cellBorders,
+              shading: noShading,
+              verticalAlign: VerticalAlign.CENTER,
+              margins: { left: 60, right: 40, top: 10, bottom: 10 },
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.LEFT,
+                  spacing: { before: 0, after: 0 },
+                  children: [makeRun(fioText, { size: 22 })],
+                }),
+              ],
+            }),
+            ...week.days.flatMap((d) =>
+              [1, 2, 3, 4].map((p) => {
+                let cellRuns = [];
+                if (st) {
+                  const status = getEffectiveCellStatus(semester, st.id, d.dateISO, p);
+                  if (status === 'P') {
+                    cellRuns = [makeRun('+', { size: 22 })];
+                  } else if (status === 'N') {
+                    cellRuns = [makeRun('н', { size: 22 })];
+                  } else if (status === 'B') {
+                    cellRuns = [makeRun('н\u20DD', { size: 24 })];
+                  }
+                }
+                return new TableCell({
+                  width: { size: 600, type: WidthType.DXA },
+                  borders: cellBorders,
+                  shading: noShading,
+                  verticalAlign: VerticalAlign.CENTER,
+                  margins: { left: 10, right: 10, top: 10, bottom: 10 },
+                  children: [
+                    new Paragraph({
+                      alignment: AlignmentType.CENTER,
+                      spacing: { before: 0, after: 0 },
+                      children: cellRuns,
+                    }),
+                  ],
+                });
+              })
+            ),
+            new TableCell({
+              width: { size: 1380, type: WidthType.DXA },
+              borders: cellBorders,
+              shading: noShading,
+              verticalAlign: VerticalAlign.CENTER,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 0 },
+                  children: [makeRun(st ? String(wStat?.total || 0) : '', { size: 22 })],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 1800, type: WidthType.DXA },
+              borders: cellBorders,
+              shading: noShading,
+              verticalAlign: VerticalAlign.CENTER,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 0 },
+                  children: [makeRun(st ? String(wStat?.cumulative || 0) : '', { size: 22 })],
+                }),
+              ],
+            }),
+          ];
+
+          return new TableRow({
+            height: { value: 400, rule: 'exact' },
+            children: cells,
+          });
+        });
+
+        const weekTable = new Table({
+          width: { size: 21540, type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          columnWidths: colWidthsWeekly,
+          rows: [
+            new TableRow({ height: { value: 300, rule: 'atLeast' }, children: r0Cells }),
+            new TableRow({ height: { value: 420, rule: 'atLeast' }, children: r1Cells }),
+            new TableRow({ height: { value: 1250, rule: 'exact' }, children: r2Cells }),
+            ...bodyRows,
+          ],
+        });
+
+        const paddedMonth = `              ${monthLabel}              `;
+        const paddedStarosta = safeStarosta
+          ? `          ${safeStarosta}                              `
+          : '                                                        ';
+
+        sections.push({
+          properties: {
+            page: {
+              size: {
+                width: 22780,
+                height: 16820,
+                orientation: PageOrientation.LANDSCAPE,
+              },
+              margin: {
+                top: 450,
+                bottom: 450,
+                left: 450,
+                right: 450,
+              },
+            },
+          },
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 0, after: 20 },
+              children: [
+                makeRun('II. Сведения о посещаемости занятий обучающимися группы', {
+                  size: 32,
+                  bold: true,
+                }),
+              ],
+            }),
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 0, after: 20 },
+              children: [makeRun('(заполняется старостой группы ежедневно)', { size: 24 })],
+            }),
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 0, after: 100 },
+              children: [
+                makeRun('Месяц   ', { size: 28, bold: true }),
+                makeRun(paddedMonth, { size: 28, underline: true }),
+              ],
+            }),
+            weekTable,
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 120, after: 0 },
+              children: [
+                makeRun('Староста группы   ', { size: 26 }),
+                makeRun(paddedStarosta, { size: 26, underline: true }),
+              ],
+            }),
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 0, after: 0 },
+              children: [makeRun('(фамилия, инициалы, подпись)', { size: 20 })],
+            }),
+          ],
+        });
+      });
+
+      // Финальный лист: IV. Сводная ведомость (без заливки, суммарная ширина 21540 dxa)
+      const totalWeeks = allWeeks.length;
+      const weekColWidth = Math.max(540, Math.floor(14400 / totalWeeks));
+      const usedWeeksWidth = weekColWidth * totalWeeks;
+      const noteColWidth = Math.max(1800, 21540 - 3420 - usedWeeksWidth - 1260);
+      const totalSummaryWidth = 3420 + usedWeeksWidth + 1260 + noteColWidth;
+      const colWidthsSummary = [
+        3420,
+        ...Array(totalWeeks).fill(weekColWidth),
+        1260,
+        noteColWidth,
+      ];
+
+      const sumR0 = new TableRow({
+        height: { value: 320, rule: 'atLeast' },
+        children: [
+          new TableCell({
+            rowSpan: 4,
+            width: { size: 3420, type: WidthType.DXA },
+            borders: cellBorders,
+            shading: noShading,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
+                children: [makeRun('Фамилия и инициалы обучающегося', { size: 22 })],
+              }),
+            ],
+          }),
+          new TableCell({
+            columnSpan: totalWeeks + 1,
+            borders: cellBorders,
+            shading: noShading,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
+                children: [makeRun('Всего пропущено учебных часов:', { size: 22 })],
+              }),
+            ],
+          }),
+          new TableCell({
+            rowSpan: 4,
+            width: { size: noteColWidth, type: WidthType.DXA },
+            borders: cellBorders,
+            shading: noShading,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
+                children: [makeRun('Примечания', { size: 22 })],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      const sumR1 = new TableRow({
+        height: { value: 320, rule: 'atLeast' },
+        children: [
+          new TableCell({
+            columnSpan: totalWeeks,
+            borders: cellBorders,
+            shading: noShading,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
+                children: [makeRun('в неделю', { size: 21 })],
+              }),
+            ],
+          }),
+          new TableCell({
+            rowSpan: 3,
+            width: { size: 1260, type: WidthType.DXA },
+            borders: cellBorders,
+            shading: noShading,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
+                children: [makeRun('За семестр', { size: 21 })],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      const sumR2 = new TableRow({
+        height: { value: 320, rule: 'atLeast' },
+        children: [
+          new TableCell({
+            columnSpan: totalWeeks,
+            borders: cellBorders,
+            shading: noShading,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0 },
+                children: [makeRun('недели семестра', { size: 21 })],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      const sumR3 = new TableRow({
+        height: { value: 320, rule: 'atLeast' },
+        children: allWeeks.map(
+          (w) =>
+            new TableCell({
+              width: { size: weekColWidth, type: WidthType.DXA },
+              borders: cellBorders,
+              shading: noShading,
+              verticalAlign: VerticalAlign.CENTER,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 0 },
+                  children: [makeRun(String(w.weekNum), { size: 20 })],
+                }),
+              ],
+            })
+        ),
+      });
+
+      const buildDiagonalHoursCell = (widthDxa, excHours, unexcHours, hasStudent, showValues = true) => {
+        return new TableCell({
+          width: { size: widthDxa, type: WidthType.DXA },
+          borders: diagCellBorders,
+          shading: noShading,
+          verticalAlign: VerticalAlign.CENTER,
+          margins: { top: 15, bottom: 15, left: 35, right: 35 },
+          children: hasStudent && showValues
+            ? [
+                new Paragraph({
+                  alignment: AlignmentType.LEFT,
+                  spacing: { before: 0, after: 20, line: 200 },
+                  children: [makeRun(String(excHours), { size: 16 })],
+                }),
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  spacing: { before: 20, after: 0, line: 200 },
+                  children: [makeRun(String(unexcHours), { size: 16 })],
+                }),
+              ]
+            : [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 0 },
+                  children: [],
+                }),
+              ],
+        });
+      };
+
+      const sumBodyRows = Array.from({ length: rowCount }, (_, idx) => {
+        const st = students[idx];
+        const fioText = st ? `${idx + 1}. ${st.name}` : `${idx + 1}.`;
+        const stStat = st ? stats.byStudent[st.id] : null;
+        const noteText = '';
+
+        return new TableRow({
+          height: { value: 460, rule: 'exact' },
+          children: [
+            new TableCell({
+              width: { size: 3420, type: WidthType.DXA },
+              borders: cellBorders,
+              shading: noShading,
+              verticalAlign: VerticalAlign.CENTER,
+              margins: { left: 60, right: 40, top: 10, bottom: 10 },
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.LEFT,
+                  spacing: { before: 0, after: 0 },
+                  children: [makeRun(fioText, { size: 22 })],
+                }),
+              ],
+            }),
+            ...allWeeks.map((w) =>
+              buildDiagonalHoursCell(
+                weekColWidth,
+                stStat?.weeks[w.weekNum]?.b ?? 0,
+                stStat?.weeks[w.weekNum]?.n ?? 0,
+                Boolean(st),
+                Boolean(st && shouldShowWeekSummary(semester, st.id, w))
+              )
+            ),
+            buildDiagonalHoursCell(
+              1260,
+              stStat?.semB ?? 0,
+              stStat?.semN ?? 0,
+              Boolean(st)
+            ),
+            new TableCell({
+              width: { size: noteColWidth, type: WidthType.DXA },
+              borders: cellBorders,
+              shading: noShading,
+              verticalAlign: VerticalAlign.CENTER,
+              margins: { left: 50, right: 40, top: 10, bottom: 10 },
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.LEFT,
+                  spacing: { before: 0, after: 0 },
+                  children: [makeRun(noteText, { size: 19 })],
+                }),
+              ],
+            }),
+          ],
+        });
+      });
+
+      const summaryTable = new Table({
+        width: { size: totalSummaryWidth, type: WidthType.DXA },
+        layout: TableLayoutType.FIXED,
+        columnWidths: colWidthsSummary,
+        rows: [sumR0, sumR1, sumR2, sumR3, ...sumBodyRows],
+      });
+
+      const paddedStarostaSummary = safeStarosta
+        ? `          ${safeStarosta}                              `
+        : '                                                        ';
+
+      sections.push({
+        properties: {
+          page: {
+            size: {
+              width: 22780,
+              height: 16820,
+              orientation: PageOrientation.LANDSCAPE,
+            },
+            margin: {
+              top: 450,
+              bottom: 450,
+              left: 450,
+              right: 450,
+            },
+          },
+        },
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 0, after: 20 },
+            children: [
+              makeRun('IV. Сводная ведомость посещаемости занятий обучающимися группы', {
+                size: 30,
+                bold: true,
+              }),
+            ],
+          }),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 0, after: 120 },
+            children: [makeRun('(заполняется старостой группы еженедельно)', { size: 24 })],
+          }),
+          summaryTable,
+          new Paragraph({
+            alignment: AlignmentType.LEFT,
+            spacing: { before: 60, after: 40 },
+            children: [
+              makeRun(
+                '* В каждой ячейке: верхний левый угол — пропуски по уважительной причине (болезнь, ч.), нижний правый угол — по неуважительной причине (ч.).',
+                { size: 18 }
+              ),
+            ],
+          }),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 80, after: 0 },
+            children: [
+              makeRun('Староста группы   ', { size: 26 }),
+              makeRun(paddedStarostaSummary, { size: 26, underline: true }),
+            ],
+          }),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 0, after: 0 },
+            children: [makeRun('(фамилия, инициалы, подпись)', { size: 20 })],
+          }),
+        ],
+      });
+
+      const doc = new Document({ sections });
+      return await Packer.toBlob(doc);
+    }
+
+    const AUTH_STORAGE_KEY = 'starosta_journal_auth_user_v2';
+    const DATA_PREFIX = 'starosta_journal_data_v2_';
+
+    function getStorageKeyForUser(user) {
+      return user && user.email ? `${DATA_PREFIX}${user.email.toLowerCase()}` : `${DATA_PREFIX}local`;
+    }
+
+    function App() {
+      const [theme, setTheme] = useState(() => {
+        try {
+          return localStorage.getItem(THEME_STORAGE_KEY) || 'warm';
+        } catch {
+          return 'warm';
+        }
+      });
+
+      const [fioColWidth, setFioColWidth] = useState(() => {
+        try {
+          const saved = Number(localStorage.getItem(FIO_WIDTH_STORAGE_KEY));
+          if (saved >= 95 && saved <= 360) return saved;
+        } catch {}
+        return typeof window !== 'undefined' && window.innerWidth <= 640 ? 175 : 285;
+      });
+      const [isResizingFio, setIsResizingFio] = useState(false);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(FIO_WIDTH_STORAGE_KEY, String(fioColWidth));
+        } catch {}
+      }, [fioColWidth]);
+
+      const startFioResize = (clientX) => {
+        const startX = clientX;
+        const startWidth = fioColWidth;
+        const minW = window.innerWidth <= 640 ? 95 : 150;
+        const maxW = window.innerWidth <= 640 ? Math.min(300, window.innerWidth - 95) : 380;
+        setIsResizingFio(true);
+
+        const onMove = (moveClientX) => {
+          const delta = moveClientX - startX;
+          const next = Math.round(Math.max(minW, Math.min(maxW, startWidth + delta)));
+          setFioColWidth(next);
+        };
+
+        const handleMouseMove = (e) => {
+          e.preventDefault();
+          onMove(e.clientX);
+        };
+        const handleTouchMove = (e) => {
+          if (e.touches && e.touches[0]) {
+            e.preventDefault();
+            onMove(e.touches[0].clientX);
+          }
+        };
+        const cleanup = () => {
+          setIsResizingFio(false);
+          window.removeEventListener('mousemove', handleMouseMove);
+          window.removeEventListener('mouseup', cleanup);
+          window.removeEventListener('touchmove', handleTouchMove);
+          window.removeEventListener('touchend', cleanup);
+          window.removeEventListener('touchcancel', cleanup);
+        };
+
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', cleanup);
+        window.addEventListener('touchmove', handleTouchMove, { passive: false });
+        window.addEventListener('touchend', cleanup);
+        window.addEventListener('touchcancel', cleanup);
+      };
+
+      const toggleCompactFioWidth = () => {
+        setFioColWidth((prev) => (prev > 130 ? 110 : 185));
+      };
+
+      const isCompactFio = fioColWidth <= 145;
+
+      useEffect(() => {
+        document.documentElement.setAttribute('data-theme', theme);
+        const browserThemeColors = {
+          warm: '#654836',
+          cool: '#1B4F78',
+          dark: '#181D26',
+        };
+        let themeColorMeta = document.querySelector('meta[name="theme-color"]');
+        if (!themeColorMeta) {
+          themeColorMeta = document.createElement('meta');
+          themeColorMeta.name = 'theme-color';
+          document.head.appendChild(themeColorMeta);
+        }
+        themeColorMeta.setAttribute('content', browserThemeColors[theme] || browserThemeColors.warm);
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, theme);
+        } catch {}
+      }, [theme]);
+
+      const [user, setUser] = useState(null);
+      const [cloudReady, setCloudReady] = useState(false);
+      const loginInProgressRef = useRef(false);
+      const handledAuthUidRef = useRef(null);
+
+      const [data, setData] = useState(() => {
+        try {
+          const savedUser = localStorage.getItem(AUTH_STORAGE_KEY);
+          const parsedUser = savedUser ? JSON.parse(savedUser) : null;
+          const key = getStorageKeyForUser(parsedUser);
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            return normalizeJournalData(JSON.parse(raw));
+          }
+        } catch (e) {
+          console.error(e);
+        }
+        return createInitialData();
+      });
+
+      const [activeTab, setActiveTab] = useState('weekly');
+      const [selectedWeek, setSelectedWeek] = useState(1);
+      const [searchQuery, setSearchQuery] = useState('');
+      const [bottomStudentName, setBottomStudentName] = useState('');
+      const [toast, setToast] = useState(null);
+
+      // Модальные окна
+      const [showGoogleModal, setShowGoogleModal] = useState(false);
+      const [migrateDataInput, setMigrateDataInput] = useState(true);
+
+      const [showNewSemModal, setShowNewSemModal] = useState(false);
+      const [newSemType, setNewSemType] = useState('Весенний семестр');
+      const [newSemYear, setNewSemYear] = useState('2026/2027');
+      const [newSemStart, setNewSemStart] = useState('2027-02-08');
+      const [newSemEnd, setNewSemEnd] = useState('2027-06-27');
+      const [newSemWeeksCount, setNewSemWeeksCount] = useState(DEFAULT_WEEKS);
+      const [newSemCopyStudents, setNewSemCopyStudents] = useState(true);
+
+      const [showSemSettingsModal, setShowSemSettingsModal] = useState(false);
+      const [showBulkStudentsModal, setShowBulkStudentsModal] = useState(false);
+      const [bulkStudentsText, setBulkStudentsText] = useState('');
+      const [editingStudent, setEditingStudent] = useState(null);
+      const [confirmDeleteStudentId, setConfirmDeleteStudentId] = useState(null);
+
+      // Модальное окно экспорта DOCX / PDF
+      const [showExportModal, setShowExportModal] = useState(false);
+      const [exportPeriodMode, setExportPeriodMode] = useState('month');
+      const [exportMonthKey, setExportMonthKey] = useState('');
+      const [exportWeekFrom, setExportWeekFrom] = useState(1);
+      const [exportWeekTo, setExportWeekTo] = useState(4);
+      const [isExporting, setIsExporting] = useState(false);
+
+      // Импорт .ics
+      const [pendingICS, setPendingICS] = useState(null);
+      const fileInputRef = useRef(null);
+      const bottomInputRef = useRef(null);
+
+      const notify = (message, type = 'dark') => {
+        setToast({ message, type, id: Date.now() });
+      };
+
+      useEffect(() => {
+        if (!toast) return;
+        const t = setTimeout(() => setToast(null), 3200);
+        return () => clearTimeout(t);
+      }, [toast]);
+
+      useEffect(() => {
+        const unsubscribe = firebaseAuth.onAuthStateChanged(async (firebaseUser) => {
+          if (!firebaseUser) {
+            setUser(null);
+            setCloudReady(true);
+            return;
+          }
+
+          const signedInUser = {
+            uid: firebaseUser.uid,
+            email: firebaseUser.email || '',
+            name: firebaseUser.displayName || firebaseUser.email || 'Староста',
+          };
+          setUser(signedInUser);
+
+          if (loginInProgressRef.current || handledAuthUidRef.current === firebaseUser.uid) return;
+
+          setCloudReady(false);
+          try {
+            const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get();
+            if (userDoc.exists && userDoc.data()?.data) {
+              const cloudData = normalizeJournalData(userDoc.data().data);
+              setData(cloudData);
+              localStorage.setItem(getStorageKeyForUser(signedInUser), JSON.stringify(cloudData));
+            } else {
+              const localRaw = localStorage.getItem(getStorageKeyForUser(signedInUser));
+              const initialData = localRaw ? normalizeJournalData(JSON.parse(localRaw)) : createInitialData();
+              setData(initialData);
+              await firebaseDb.collection('users').doc(firebaseUser.uid).set({
+                data: initialData,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+              }, { merge: true });
+            }
+          } catch (error) {
+            console.error('Firebase load error:', error);
+            notify('Не удалось загрузить данные из облака.', 'error');
+          } finally {
+            setCloudReady(true);
+          }
+        });
+        return () => unsubscribe();
+      }, []);
+
+      useEffect(() => {
+        const key = getStorageKeyForUser(user);
+        try {
+          localStorage.setItem(key, JSON.stringify(data));
+        } catch (e) {
+          notify('Ошибка локального сохранения данных', 'error');
+        }
+
+        if (!user?.uid || !cloudReady) return;
+        const saveTimer = setTimeout(async () => {
+          try {
+            await firebaseDb.collection('users').doc(user.uid).set({
+              data,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            }, { merge: true });
+          } catch (error) {
+            console.error('Firebase save error:', error);
+          }
+        }, 500);
+        return () => clearTimeout(saveTimer);
+      }, [data, user, cloudReady]);
+
+      const activeSemester = useMemo(() => {
+        return data.semesters.find((s) => s.id === data.activeSemesterId) || data.semesters[0];
+      }, [data]);
+
+      const totalWeeksCount = Math.max(1, Number(activeSemester.weeksCount) || DEFAULT_WEEKS);
+
+      const weeks = useMemo(
+        () => buildSemesterWeeks(activeSemester.startDate, totalWeeksCount),
+        [activeSemester.startDate, totalWeeksCount]
+      );
+
+      const availableMonths = useMemo(() => {
+        const map = new Map();
+        weeks.forEach((w) => {
+          w.days.forEach((d) => {
+            const y = d.dateObj.getFullYear();
+            const m = d.dateObj.getMonth();
+            const key = `${y}-${String(m + 1).padStart(2, '0')}`;
+            if (!map.has(key)) {
+              map.set(key, {
+                key,
+                label: `${MONTHS_FULL_NOM[m][0].toUpperCase()}${MONTHS_FULL_NOM[m].slice(1)} ${y}`,
+                weekNums: new Set(),
+              });
+            }
+            map.get(key).weekNums.add(w.weekNum);
+          });
+        });
+        return Array.from(map.values()).map((item) => ({
+          ...item,
+          weekNums: Array.from(item.weekNums).sort((a, b) => a - b),
+        }));
+      }, [weeks]);
+
+      useEffect(() => {
+        if (availableMonths.length > 0 && !availableMonths.some((m) => m.key === exportMonthKey)) {
+          setExportMonthKey(availableMonths[0].key);
+        }
+      }, [availableMonths, exportMonthKey]);
+
+      useEffect(() => {
+        if (selectedWeek > weeks.length) {
+          setSelectedWeek(weeks.length);
+        }
+      }, [weeks.length, selectedWeek]);
+
+      const currentWeek = useMemo(
+        () => weeks.find((w) => w.weekNum === selectedWeek) || weeks[0],
+        [weeks, selectedWeek]
+      );
+
+      const stats = useMemo(() => computeSemesterStats(activeSemester, weeks), [activeSemester, weeks]);
+
+      const filteredStudents = useMemo(() => {
+        const list = activeSemester.students || [];
+        if (!searchQuery.trim()) return list;
+        const q = searchQuery.trim().toLowerCase();
+        return list.filter((s) => s.name.toLowerCase().includes(q));
+      }, [activeSemester.students, searchQuery]);
+
+      const updateActiveSemester = (updater) => {
+        setData((prev) => ({
+          ...prev,
+          semesters: prev.semesters.map((sem) => {
+            if (sem.id !== activeSemester.id) return sem;
+            return typeof updater === 'function' ? updater(sem) : { ...sem, ...updater };
+          }),
+        }));
+      };
+
+      const handleAddExtraWeek = () => {
+        const nextCount = totalWeeksCount + 1;
+        updateActiveSemester({ weeksCount: nextCount });
+        setSelectedWeek(nextCount);
+        notify(`Добавлена дополнительная неделя №${nextCount}`);
+      };
+
+      const handleRemoveExtraWeek = () => {
+        if (totalWeeksCount <= DEFAULT_WEEKS) return;
+        const nextCount = totalWeeksCount - 1;
+        updateActiveSemester({ weeksCount: nextCount });
+        if (selectedWeek > nextCount) {
+          setSelectedWeek(nextCount);
+        }
+        notify(`Неделя №${totalWeeksCount} удалена`);
+      };
+
+      const handleToggleCell = (studentId, dateISO, pairNum) => {
+        updateActiveSemester((sem) => {
+          const nextAtt = { ...(sem.attendance || {}) };
+          const key = `${studentId}_${dateISO}_${pairNum}`;
+          const active = isPairActive(sem, dateISO, pairNum);
+          const curr = getEffectiveCellStatus(sem, studentId, dateISO, pairNum);
+
+          if (active) {
+            if (curr === 'P') nextAtt[key] = 'N';
+            else if (curr === 'N') nextAtt[key] = 'B';
+            else delete nextAtt[key];
+          } else {
+            if (curr === 'EMPTY') nextAtt[key] = 'P';
+            else if (curr === 'P') nextAtt[key] = 'N';
+            else if (curr === 'N') nextAtt[key] = 'B';
+            else delete nextAtt[key];
+          }
+
+          return { ...sem, attendance: nextAtt };
+        });
+      };
+
+      const handleBulkPairStatus = (dateISO, pairNum, targetStatus) => {
+        updateActiveSemester((sem) => {
+          const nextAtt = { ...(sem.attendance || {}) };
+          const active = isPairActive(sem, dateISO, pairNum);
+
+          (sem.students || []).forEach((st) => {
+            const key = `${st.id}_${dateISO}_${pairNum}`;
+            if (targetStatus === 'P') {
+              if (active) delete nextAtt[key];
+              else nextAtt[key] = 'P';
+            } else if (targetStatus === 'EMPTY') {
+              if (!active) delete nextAtt[key];
+              else nextAtt[key] = 'EMPTY';
+            } else {
+              nextAtt[key] = targetStatus;
+            }
+          });
+          return { ...sem, attendance: nextAtt };
+        });
+        notify(
+          targetStatus === 'P'
+            ? 'Всем проставлено присутствие (+)'
+            : targetStatus === 'EMPTY'
+            ? 'Ячейки пары очищены'
+            : 'Всем проставлен пропуск (Н)'
+        );
+      };
+
+      const handleAddBottomStudent = (e) => {
+        if (e) e.preventDefault();
+        const cleaned = bottomStudentName.replace(/^\d+[\.\)\-\s]+/, '').trim();
+        if (!cleaned) {
+          notify('Введите ФИО студента', 'error');
+          bottomInputRef.current?.focus();
+          return;
+        }
+        updateActiveSemester((sem) => ({
+          ...sem,
+          students: [
+            ...(sem.students || []),
+            {
+              id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              name: cleaned,
+            },
+          ],
+        }));
+        setBottomStudentName('');
+        notify(`Добавлен: ${cleaned}`);
+        setTimeout(() => bottomInputRef.current?.focus(), 20);
+      };
+
+      const handleBulkAddStudents = () => {
+        const lines = bulkStudentsText
+          .split(/\r?\n/)
+          .map((l) => l.replace(/^\d+[\.\)\-\s]+/, '').trim())
+          .filter(Boolean);
+        if (lines.length === 0) {
+          notify('Введите хотя бы одно ФИО', 'error');
+          return;
+        }
+        updateActiveSemester((sem) => ({
+          ...sem,
+          students: [
+            ...(sem.students || []),
+            ...lines.map((name, i) => ({
+              id: `st_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+              name,
+            })),
+          ],
+        }));
+        setBulkStudentsText('');
+        setShowBulkStudentsModal(false);
+        notify(`Добавлено студентов: ${lines.length}`);
+      };
+
+      const handleSaveEditStudent = () => {
+        if (!editingStudent || !editingStudent.name.trim()) return;
+        const trimmed = editingStudent.name.trim();
+        updateActiveSemester((sem) => ({
+          ...sem,
+          students: (sem.students || []).map((s) =>
+            s.id === editingStudent.id ? { ...s, name: trimmed } : s
+          ),
+        }));
+        setEditingStudent(null);
+        notify('ФИО студента обновлено');
+      };
+
+      const handleConfirmDeleteStudent = () => {
+        if (!confirmDeleteStudentId) return;
+        updateActiveSemester((sem) => ({
+          ...sem,
+          students: (sem.students || []).filter((s) => s.id !== confirmDeleteStudentId),
+        }));
+        setConfirmDeleteStudentId(null);
+        notify('Студент удален из списка');
+      };
+
+      const handleCreateSemester = (e) => {
+        e.preventDefault();
+        if (!newSemStart) {
+          notify('Укажите дату начала семестра', 'error');
+          return;
+        }
+        const newId = `sem_${Date.now()}`;
+        const created = {
+          id: newId,
+          termType: newSemType,
+          academicYear: newSemYear.trim() || '2026/2027',
+          startDate: newSemStart,
+          endDate: newSemEnd || newSemStart,
+          weeksCount: Math.max(1, Number(newSemWeeksCount) || DEFAULT_WEEKS),
+          starostaName: activeSemester.starostaName || '',
+          students: newSemCopyStudents
+            ? (activeSemester.students || []).map((s, idx) => ({
+                id: `st_${Date.now()}_${idx}`,
+                name: s.name,
+              }))
+            : [],
+          attendance: {},
+          schedule: {},
+        };
+
+        setData((prev) => ({
+          ...prev,
+          activeSemesterId: newId,
+          semesters: [...prev.semesters, created],
+        }));
+        setSelectedWeek(1);
+        setShowNewSemModal(false);
+        notify(`Создан: ${created.termType} ${created.academicYear}`);
+      };
+
+      const handleDeleteSemester = () => {
+        if (data.semesters.length <= 1) return;
+        setData((prev) => {
+          const remaining = prev.semesters.filter((s) => s.id !== activeSemester.id);
+          return {
+            ...prev,
+            activeSemesterId: remaining[0].id,
+            semesters: remaining,
+          };
+        });
+        setSelectedWeek(1);
+        setShowSemSettingsModal(false);
+        notify('Семестр удален');
+      };
+
+      const openGoogleModal = () => {
+        setMigrateDataInput(false);
+        setShowGoogleModal(true);
+      };
+
+      const handleGoogleLogin = async (e) => {
+        e.preventDefault();
+        const localSnapshot = normalizeJournalData(JSON.parse(JSON.stringify(data)));
+        loginInProgressRef.current = true;
+        setCloudReady(false);
+        try {
+          const result = await firebaseAuth.signInWithPopup(googleProvider);
+          const firebaseUser = result.user;
+          const userRef = firebaseDb.collection('users').doc(firebaseUser.uid);
+          const userDoc = await userRef.get();
+          let nextData;
+
+          if (userDoc.exists && userDoc.data()?.data && !migrateDataInput) {
+            nextData = normalizeJournalData(userDoc.data().data);
+          } else {
+            nextData = localSnapshot;
+            await userRef.set({
+              data: nextData,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            }, { merge: true });
+          }
+
+          handledAuthUidRef.current = firebaseUser.uid;
+          const nextUser = {
+            uid: firebaseUser.uid,
+            email: firebaseUser.email || '',
+            name: firebaseUser.displayName || firebaseUser.email || 'Староста',
+          };
+          localStorage.setItem(getStorageKeyForUser(nextUser), JSON.stringify(nextData));
+          setData(nextData);
+          setUser(nextUser);
+          setCloudReady(true);
+          setShowGoogleModal(false);
+          notify(`Вы вошли через Google: ${nextUser.email}`);
+        } catch (error) {
+          console.error('Google sign-in error:', error);
+          setCloudReady(true);
+          notify('Не удалось войти через Google. Попробуйте ещё раз.', 'error');
+        } finally {
+          loginInProgressRef.current = false;
+        }
+      };
+
+      const handleGoogleLogout = async () => {
+        try {
+          await firebaseAuth.signOut();
+          const localRaw = localStorage.getItem(`${DATA_PREFIX}local`);
+          setData(localRaw ? normalizeJournalData(JSON.parse(localRaw)) : createInitialData());
+          notify('Вы вышли из Google аккаунта');
+        } catch (error) {
+          console.error('Google sign-out error:', error);
+        }
+      };
+
+      const handleICSFileChange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const text = ev.target?.result;
+          if (typeof text !== 'string') return;
+          const events = parseICSFile(text);
+          if (events.length === 0) {
+            notify('В .ics файле не найдено событий расписания (VEVENT)', 'error');
+            return;
+          }
+          setPendingICS({ fileName: file.name, events });
+        };
+        reader.readAsText(file, 'UTF-8');
+        e.target.value = '';
+      };
+
+      const handleApplyICS = () => {
+        if (!pendingICS) return;
+
+        const validDates = new Set();
+        weeks.forEach((w) => w.days.forEach((d) => validDates.add(d.dateISO)));
+
+        const semStartObj = parseISODate(activeSemester.startDate);
+        const semEndObj = weeks[weeks.length - 1].days[5].dateObj;
+        const dayCodeToJS = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+
+        const eventsByDate = {};
+        const pushOccurrence = (iso, ev) => {
+          if (!eventsByDate[iso]) eventsByDate[iso] = [];
+          eventsByDate[iso].push({
+            startMinutes: ev.startMinutes,
+            summary: ev.summary,
+            slotsCount: ev.slotsCount || 1,
+          });
+        };
+
+        pendingICS.events.forEach((ev) => {
+          const exSet = new Set(ev.exdates || []);
+
+          if (ev.rrule && ev.rrule.FREQ === 'WEEKLY') {
+            const interval = Math.max(1, parseInt(ev.rrule.INTERVAL || '1', 10));
+            const countLimit = ev.rrule.COUNT ? parseInt(ev.rrule.COUNT, 10) : 200;
+            const until = ev.untilDate && ev.untilDate < semEndObj ? ev.untilDate : semEndObj;
+
+            const byDays = ev.rrule.BYDAY
+              ? ev.rrule.BYDAY.split(',').map((code) => dayCodeToJS[code.slice(-2)])
+              : null;
+
+            let weekCursor = getMondayOfWeek(ev.startObj);
+            let occurrences = 0;
+
+            while (weekCursor <= until && occurrences < countLimit) {
+              for (let d = 0; d < 7; d++) {
+                const cand = new Date(weekCursor);
+                cand.setDate(weekCursor.getDate() + d);
+
+                const evDayStart = new Date(
+                  ev.startObj.getFullYear(),
+                  ev.startObj.getMonth(),
+                  ev.startObj.getDate()
+                );
+                if (cand < evDayStart) continue;
+                if (cand > until || occurrences >= countLimit) break;
+
+                const matchesDay = byDays
+                  ? byDays.includes(cand.getDay())
+                  : cand.getDay() === ev.startObj.getDay();
+
+                if (matchesDay) {
+                  const iso = toISODate(cand);
+                  const compact = iso.replace(/-/g, '');
+                  if (cand >= semStartObj && validDates.has(iso) && !exSet.has(compact)) {
+                    pushOccurrence(iso, ev);
+                  }
+                  occurrences++;
+                }
+              }
+              weekCursor.setDate(weekCursor.getDate() + 7 * interval);
+            }
+          } else {
+            const iso = toISODate(ev.startObj);
+            const compact = iso.replace(/-/g, '');
+            if (validDates.has(iso) && !exSet.has(compact)) {
+              pushOccurrence(iso, ev);
+            }
+          }
+
+          (ev.rdateObjs || []).forEach((rd) => {
+            const iso = toISODate(rd);
+            const compact = iso.replace(/-/g, '');
+            if (validDates.has(iso) && !exSet.has(compact)) {
+              pushOccurrence(iso, ev);
+            }
+          });
+        });
+
+        const freshSchedule = {};
+        let matchedCount = 0;
+
+        Object.entries(eventsByDate).forEach(([iso, items]) => {
+          items.sort((a, b) => a.startMinutes - b.startMinutes);
+
+          const expandedSlots = [];
+          items.forEach((item) => {
+            const repeat = Math.max(1, item.slotsCount || 1);
+            for (let k = 0; k < repeat; k++) {
+              expandedSlots.push(item.summary);
+            }
+          });
+
+          expandedSlots.slice(0, 4).forEach((summary, idx) => {
+            const targetPair = idx + 1;
+            freshSchedule[`${iso}_${targetPair}`] = summary;
+            matchedCount++;
+          });
+        });
+
+        updateActiveSemester((sem) => ({
+          ...sem,
+          schedule: freshSchedule,
+        }));
+
+        setPendingICS(null);
+        notify(`Расписание загружено (${matchedCount} пар с начала каждого дня).`);
+      };
+
+      const handleClearSchedule = () => {
+        updateActiveSemester((sem) => ({
+          ...sem,
+          schedule: {},
+        }));
+        notify('Названия пар очищены');
+      };
+
+      const selectedWeeksForExport = useMemo(() => {
+        if (exportPeriodMode === 'semester') {
+          return weeks;
+        }
+        if (exportPeriodMode === 'month') {
+          const found = availableMonths.find((m) => m.key === exportMonthKey);
+          if (!found) return weeks.slice(0, 1);
+          return weeks.filter((w) => found.weekNums.includes(w.weekNum));
+        }
+        const from = Math.max(1, Math.min(exportWeekFrom, exportWeekTo));
+        const to = Math.min(weeks.length, Math.max(exportWeekFrom, exportWeekTo));
+        return weeks.filter((w) => w.weekNum >= from && w.weekNum <= to);
+      }, [exportPeriodMode, exportMonthKey, exportWeekFrom, exportWeekTo, weeks, availableMonths]);
+
+      const openExportModal = () => {
+        setExportWeekFrom(currentWeek.weekNum);
+        setExportWeekTo(currentWeek.weekNum);
+        setShowExportModal(true);
+      };
+
+      const getExportBaseFileName = () => {
+        const periodTag =
+          exportPeriodMode === 'semester'
+            ? 'Весь_семестр'
+            : exportPeriodMode === 'month'
+            ? (availableMonths.find((m) => m.key === exportMonthKey)?.label || 'Месяц').replace(/\s+/g, '_')
+            : `Недели_${Math.min(exportWeekFrom, exportWeekTo)}-${Math.max(exportWeekFrom, exportWeekTo)}`;
+        return `Журнал_посещаемости_${periodTag}_${activeSemester.academicYear.replace('/', '-')}`;
+      };
+
+      const handleDownloadDocx = async () => {
+        if (selectedWeeksForExport.length === 0) {
+          notify('Выберите хотя бы одну неделю для экспорта', 'error');
+          return;
+        }
+        setIsExporting(true);
+        try {
+          const blob = await generateJournalDocxBlob(
+            activeSemester,
+            weeks,
+            selectedWeeksForExport,
+            stats,
+            activeSemester.starostaName
+          );
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${getExportBaseFileName()}.docx`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          notify('Файл Word (.docx) успешно скачан');
+        } catch (err) {
+          console.error(err);
+          notify('Ошибка при создании .docx файла: ' + (err.message || ''), 'error');
+        } finally {
+          setIsExporting(false);
+        }
+      };
+
+      const handleDownloadPdf = async () => {
+        if (selectedWeeksForExport.length === 0) {
+          notify('Выберите хотя бы одну неделю для экспорта', 'error');
+          return;
+        }
+        setIsExporting(true);
+        try {
+          const htmlContent = buildJournalPrintHTML(
+            activeSemester,
+            weeks,
+            selectedWeeksForExport,
+            stats,
+            activeSemester.starostaName
+          );
+
+          if (window.html2pdf) {
+            const container = document.createElement('div');
+            container.style.position = 'fixed';
+            container.style.left = '-10000px';
+            container.style.top = '0';
+            container.innerHTML = htmlContent;
+            document.body.appendChild(container);
+
+            const opt = {
+              margin: [4, 4, 4, 4],
+              filename: `${getExportBaseFileName()}.pdf`,
+              image: { type: 'jpeg', quality: 0.98 },
+              html2canvas: { scale: 2, useCORS: true, logging: false },
+              jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+              pagebreak: { mode: ['css', 'legacy'] },
+            };
+
+            await window.html2pdf().set(opt).from(container.firstElementChild).save();
+            document.body.removeChild(container);
+            notify('Файл PDF успешно создан и скачан');
+          } else {
+            const printWin = window.open('', '_blank');
+            if (printWin) {
+              printWin.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>${getExportBaseFileName()}</title></head><body style="margin:0">${htmlContent}</body></html>`);
+              printWin.document.close();
+              printWin.focus();
+              setTimeout(() => printWin.print(), 300);
+            }
+          }
+        } catch (err) {
+          console.error(err);
+          notify('Ошибка при конвертации в PDF', 'error');
+        } finally {
+          setIsExporting(false);
+        }
+      };
+
+      const handleExportCSV = () => {
+        const students = activeSemester.students || [];
+        const headers = [
+          '№',
+          'ФИО студента',
+          ...weeks.flatMap((w) => [`Нед.${w.weekNum} Н (ч.)`, `Нед.${w.weekNum} Б (ч.)`]),
+          'Всего Н (ч.)',
+          'Всего Б (ч.)',
+          'Итого пропусков (ч.)',
+        ];
+
+        const rows = students.map((st, idx) => {
+          const sStat = stats.byStudent[st.id];
+          const weekCols = weeks.flatMap((w) => {
+            const wd = sStat?.weeks[w.weekNum] || { n: 0, b: 0 };
+            return [wd.n, wd.b];
+          });
+          return [
+            idx + 1,
+            `"${st.name.replace(/"/g, '""')}"`,
+            ...weekCols,
+            sStat?.semN || 0,
+            sStat?.semB || 0,
+            sStat?.semTotal || 0,
+          ].join(';');
+        });
+
+        const csv = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Ведомость_${activeSemester.termType}_${activeSemester.academicYear.replace('/', '-')}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        notify('Сводная ведомость экспортирована в CSV');
+      };
+
+      const hasScheduleNames = Object.keys(activeSemester.schedule || {}).length > 0;
+
+      const fioStickyColStyle = {
+        width: `${fioColWidth}px`,
+        minWidth: `${fioColWidth}px`,
+        maxWidth: `${fioColWidth}px`,
+      };
+
+      return (
+        <div className="min-h-screen flex flex-col">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".ics,text/calendar"
+            onChange={handleICSFileChange}
+            className="hidden"
+          />
+
+          {/* Уведомления */}
+          {toast && (
             <div
-              style={{ backgroundColor: 'var(--overlay-bg)' }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
-              onClick={() => setShowGoogleModal(false)}
+              style={
+                toast.type === 'error'
+                  ? {
+                      backgroundColor: 'var(--absent-n-bg)',
+                      color: 'var(--absent-n-text)',
+                      borderColor: 'var(--absent-n-border)',
+                    }
+                  : {
+                      backgroundColor: 'var(--accent)',
+                      color: 'var(--accent-text)',
+                      borderColor: 'var(--accent-hover)',
+                    }
+              }
+              className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-lg text-sm font-medium"
             >
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-strong)',
-                }}
-                className="w-full max-w-md rounded-2xl border shadow-2xl p-5 sm:p-6"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h3 className="text-lg font-bold mb-2">Синхронизация с Google</h3>
-                <p style={{ color: 'var(--text-muted)' }} className="text-xs mb-4">
-                  Войдите, чтобы сохранять данные в облаке и получать доступ с разных устройств.
-                </p>
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  toast.type === 'error' ? 'bg-[#C93B2B]' : 'bg-[#6EE7B7]'
+                }`}
+              />
+              <span>{toast.message}</span>
+            </div>
+          )}
 
-                <form onSubmit={handleGoogleLogin} className="space-y-4">
-                  <label
-                    style={{
-                      backgroundColor: 'var(--bg-subhead)',
-                      borderColor: 'var(--border-soft)',
-                    }}
-                    className="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer"
+          {/* ШАПКА САЙТА */}
+          <header
+            className="journal-header sticky top-0 z-40"
+            style={{ color: 'var(--header-text)' }}
+          >
+            <div className="max-w-[1560px] mx-auto px-4 sm:px-6 min-h-16 h-auto py-2 flex flex-wrap items-center justify-between gap-3">
+              {/* Логотип */}
+              <div className="flex items-center gap-3 shrink-0">
+                <div
+                  style={{
+                    backgroundColor: 'var(--header-active-bg)',
+                    color: 'var(--header-active-text)',
+                  }}
+                  className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-base shadow-2xs"
+                >
+                  ЖС
+                </div>
+                <div className="hidden sm:block">
+                  <span className="font-bold text-base tracking-tight leading-none block">
+                    Журнал Старосты
+                  </span>
+                  <span
+                    style={{ color: 'var(--header-subtext)' }}
+                    className="text-[11px] block mt-0.5"
                   >
-                    <input
-                      type="checkbox"
-                      checked={migrateDataInput}
-                      onChange={(e) => setMigrateDataInput(e.target.checked)}
-                      className="mt-0.5"
-                    />
-                    <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                      Заменить данные в облаке текущими локальными данными (если в облаке уже есть данные, они будут перезаписаны).
-                    </span>
-                  </label>
+                    Учет посещаемости пар
+                  </span>
+                </div>
+              </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-2">
+              {/* Вкладки семестров */}
+              <div className="flex items-center gap-1.5 overflow-x-auto py-1 max-w-full">
+                {data.semesters.map((sem) => {
+                  const isSelected = sem.id === activeSemester.id;
+                  return (
                     <button
-                      type="button"
-                      onClick={() => setShowGoogleModal(false)}
+                      key={sem.id}
+                      onClick={() => {
+                        setData((prev) => ({ ...prev, activeSemesterId: sem.id }));
+                        setSelectedWeek(1);
+                      }}
+                      style={
+                        isSelected
+                          ? {
+                              backgroundColor: 'var(--header-active-bg)',
+                              color: 'var(--header-active-text)',
+                              borderColor: 'transparent',
+                            }
+                          : {
+                              backgroundColor: 'var(--header-pill)',
+                              color: 'var(--header-text)',
+                              borderColor: 'var(--header-pill-border)',
+                            }
+                      }
+                      className="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all flex items-center gap-2 border cursor-pointer"
+                    >
+                      <span>{sem.termType}</span>
+                      <span className="px-1.5 py-0.5 rounded-md text-[11px] opacity-85 bg-black/15">
+                        {sem.academicYear}
+                      </span>
+                    </button>
+                  );
+                })}
+
+                <button
+                  onClick={() => setShowNewSemModal(true)}
+                  style={{
+                    backgroundColor: 'var(--header-pill)',
+                    color: 'var(--header-text)',
+                    borderColor: 'var(--header-pill-border)',
+                  }}
+                  className="px-3 py-1.5 rounded-xl border border-dashed text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer"
+                >
+                  + Новый семестр
+                </button>
+              </div>
+
+              {/* Выбор темы + Профиль */}
+              <div className="flex items-center gap-2.5 shrink-0">
+                <div
+                  style={{
+                    backgroundColor: 'var(--header-pill)',
+                    borderColor: 'var(--header-pill-border)',
+                  }}
+                  className="flex items-center p-1 rounded-xl border gap-1"
+                  title="Выбор цветовой темы"
+                >
+                  {THEMES.map((t) => {
+                    const active = theme === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTheme(t.id)}
+                        style={
+                          active
+                            ? {
+                                backgroundColor: 'var(--header-active-bg)',
+                                color: 'var(--header-active-text)',
+                              }
+                            : {
+                                color: 'var(--header-text)',
+                              }
+                        }
+                        className="px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                          style={{ backgroundColor: t.dot }}
+                        />
+                        <span className="hidden lg:inline">{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {user ? (
+                  <>
+                    <div
+                      style={{
+                        backgroundColor: 'var(--header-pill)',
+                        borderColor: 'var(--header-pill-border)',
+                      }}
+                      className="flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full border"
+                    >
+                      <div
+                        style={{
+                          backgroundColor: 'var(--header-active-bg)',
+                          color: 'var(--header-active-text)',
+                        }}
+                        className="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center"
+                      >
+                        {(user.name || user.email)[0].toUpperCase()}
+                      </div>
+                      <div className="hidden xl:block text-left">
+                        <div className="text-xs font-semibold leading-none">{user.name}</div>
+                        <div
+                          style={{ color: 'var(--header-subtext)' }}
+                          className="text-[10px] leading-tight"
+                        >
+                          {user.email}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={handleGoogleLogout}
+                      style={{
+                        backgroundColor: 'var(--header-pill)',
+                        borderColor: 'var(--header-pill-border)',
+                        color: 'var(--header-text)',
+                      }}
+                      className="px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      Выйти
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    onClick={openGoogleModal}
+                    style={{
+                      backgroundColor: 'var(--header-active-bg)',
+                      color: 'var(--header-active-text)',
+                    }}
+                    className="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 shadow-2xs cursor-pointer"
+                  >
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                      <path
+                        fill="#EA4335"
+                        d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"
+                      />
+                      <path
+                        fill="#4285F4"
+                        d="M23.5 12.3c0-.8-.1-1.7-.2-2.5H12v4.8h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.3 14.8c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.6 7.4C.6 9.4 0 11.6 0 14s.6 4.6 1.6 6.6l3.7-2.8z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 21.4 7.4 24 12 24z"
+                      />
+                    </svg>
+                    <span className="hidden md:inline">Войти через Google</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </header>
+
+          {/* ОСНОВНОЙ КОНТЕНТ */}
+          <main className="flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
+            {/* ВЕРХНЯЯ ПАНЕЛЬ СЕМЕСТРА И ВКЛАДОК */}
+            <div
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-soft)',
+              }}
+              className="border rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-lg sm:text-xl font-bold">
+                      {activeSemester.termType} {activeSemester.academicYear}
+                    </h1>
+                    <button
+                      onClick={() => setShowSemSettingsModal(true)}
                       style={{
                         backgroundColor: 'var(--bg-subtle)',
-                        color: 'var(--text-primary)',
+                        color: 'var(--text-secondary)',
                       }}
-                      className="px-4 py-2 rounded-xl text-xs font-medium cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                     >
-                      Отмена
-                    </button>
-                    <button
-                      type="submit"
-                      style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
-                      className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer flex items-center gap-2"
-                    >
-                      <svg className="w-4 h-4" viewBox="0 0 24 24">
-                        <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
-                        <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.5H12v4.8h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"/>
-                        <path fill="#FBBC05" d="M5.3 14.8c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.6 7.4C.6 9.4 0 11.6 0 14s.6 4.6 1.6 6.6l3.7-2.8z"/>
-                        <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 21.4 7.4 24 12 24z"/>
-                      </svg>
-                      Войти через Google
+                      ⚙ Даты семестра
                     </button>
                   </div>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* МОДАЛЬНОЕ ОКНО: НОВЫЙ СЕМЕСТР */}
-          {showNewSemModal && (
-            <div
-              style={{ backgroundColor: 'var(--overlay-bg)' }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
-              onClick={() => setShowNewSemModal(false)}
-            >
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-strong)',
-                }}
-                className="w-full max-w-md rounded-2xl border shadow-2xl p-5 sm:p-6"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h3 className="text-lg font-bold mb-4">Новый семестр</h3>
-                <form onSubmit={handleCreateSemester} className="space-y-3">
-                  <div>
-                    <label className="text-xs font-medium block mb-1">Тип семестра</label>
-                    <select
-                      value={newSemType}
-                      onChange={(e) => setNewSemType(e.target.value)}
-                      style={{
-                        backgroundColor: 'var(--bg-subhead)',
-                        borderColor: 'var(--border-soft)',
-                        color: 'var(--text-primary)',
-                      }}
-                      className="w-full px-3 py-2 rounded-xl border text-sm"
-                    >
-                      <option>Осенний семестр</option>
-                      <option>Весенний семестр</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium block mb-1">Учебный год</label>
-                    <input
-                      type="text"
-                      value={newSemYear}
-                      onChange={(e) => setNewSemYear(e.target.value)}
-                      placeholder="2026/2027"
-                      style={{
-                        backgroundColor: 'var(--bg-subhead)',
-                        borderColor: 'var(--border-soft)',
-                        color: 'var(--text-primary)',
-                      }}
-                      className="w-full px-3 py-2 rounded-xl border text-sm"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-xs font-medium block mb-1">Начало</label>
-                      <input
-                        type="date"
-                        value={newSemStart}
-                        onChange={(e) => setNewSemStart(e.target.value)}
-                        style={{
-                          backgroundColor: 'var(--bg-subhead)',
-                          borderColor: 'var(--border-soft)',
-                          color: 'var(--text-primary)',
-                        }}
-                        className="w-full px-3 py-2 rounded-xl border text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium block mb-1">Конец</label>
-                      <input
-                        type="date"
-                        value={newSemEnd}
-                        onChange={(e) => setNewSemEnd(e.target.value)}
-                        style={{
-                          backgroundColor: 'var(--bg-subhead)',
-                          borderColor: 'var(--border-soft)',
-                          color: 'var(--text-primary)',
-                        }}
-                        className="w-full px-3 py-2 rounded-xl border text-sm"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium block mb-1">Количество недель</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={newSemWeeksCount}
-                      onChange={(e) => setNewSemWeeksCount(e.target.value)}
-                      style={{
-                        backgroundColor: 'var(--bg-subhead)',
-                        borderColor: 'var(--border-soft)',
-                        color: 'var(--text-primary)',
-                      }}
-                      className="w-full px-3 py-2 rounded-xl border text-sm"
-                    />
-                  </div>
-                  <label
-                    style={{
-                      backgroundColor: 'var(--bg-subhead)',
-                      borderColor: 'var(--border-soft)',
-                    }}
-                    className="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={newSemCopyStudents}
-                      onChange={(e) => setNewSemCopyStudents(e.target.checked)}
-                    />
-                    <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                      Скопировать список студентов из текущего семестра
-                    </span>
-                  </label>
-
-                  <div className="flex items-center justify-end gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowNewSemModal(false)}
-                      style={{
-                        backgroundColor: 'var(--bg-subtle)',
-                        color: 'var(--text-primary)',
-                      }}
-                      className="px-4 py-2 rounded-xl text-xs font-medium cursor-pointer"
-                    >
-                      Отмена
-                    </button>
-                    <button
-                      type="submit"
-                      style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
-                      className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-                    >
-                      Создать
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* МОДАЛЬНОЕ ОКНО: НАСТРОЙКИ СЕМЕСТРА */}
-          {showSemSettingsModal && (
-            <div
-              style={{ backgroundColor: 'var(--overlay-bg)' }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
-              onClick={() => setShowSemSettingsModal(false)}
-            >
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-strong)',
-                }}
-                className="w-full max-w-md rounded-2xl border shadow-2xl p-5 sm:p-6"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h3 className="text-lg font-bold mb-4">Настройки семестра</h3>
-                <div className="space-y-3">
-                  <div>
-                    <label className="text-xs font-medium block mb-1">ФИО старосты</label>
-                    <input
-                      type="text"
-                      value={activeSemester.starostaName || ''}
-                      onChange={(e) =>
-                        updateActiveSemester((sem) => ({ ...sem, starostaName: e.target.value }))
-                      }
-                      placeholder="Фамилия И.О."
-                      style={{
-                        backgroundColor: 'var(--bg-subhead)',
-                        borderColor: 'var(--border-soft)',
-                        color: 'var(--text-primary)',
-                      }}
-                      className="w-full px-3 py-2 rounded-xl border text-sm"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-xs font-medium block mb-1">Начало семестра</label>
-                      <input
-                        type="date"
-                        value={activeSemester.startDate}
-                        onChange={(e) =>
-                          updateActiveSemester((sem) => ({ ...sem, startDate: e.target.value }))
-                        }
-                        style={{
-                          backgroundColor: 'var(--bg-subhead)',
-                          borderColor: 'var(--border-soft)',
-                          color: 'var(--text-primary)',
-                        }}
-                        className="w-full px-3 py-2 rounded-xl border text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium block mb-1">Конец семестра</label>
-                      <input
-                        type="date"
-                        value={activeSemester.endDate}
-                        onChange={(e) =>
-                          updateActiveSemester((sem) => ({ ...sem, endDate: e.target.value }))
-                        }
-                        style={{
-                          backgroundColor: 'var(--bg-subhead)',
-                          borderColor: 'var(--border-soft)',
-                          color: 'var(--text-primary)',
-                        }}
-                        className="w-full px-3 py-2 rounded-xl border text-sm"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium block mb-1">Количество недель</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={activeSemester.weeksCount}
-                      onChange={(e) =>
-                        updateActiveSemester((sem) => ({
-                          ...sem,
-                          weeksCount: Math.max(1, Number(e.target.value) || DEFAULT_WEEKS),
-                        }))
-                      }
-                      style={{
-                        backgroundColor: 'var(--bg-subhead)',
-                        borderColor: 'var(--border-soft)',
-                        color: 'var(--text-primary)',
-                      }}
-                      className="w-full px-3 py-2 rounded-xl border text-sm"
-                    />
-                  </div>
+                  <p style={{ color: 'var(--text-muted)' }} className="text-xs mt-1">
+                    Период:{' '}
+                    <strong>{formatRuDateShort(parseISODate(activeSemester.startDate))}</strong> —{' '}
+                    <strong>{formatRuDateShort(parseISODate(activeSemester.endDate))}</strong> (
+                    {totalWeeksCount} нед.) • Студентов:{' '}
+                    <strong>{(activeSemester.students || []).length}</strong>
+                  </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t" style={{ borderColor: 'var(--border-soft)' }}>
-                  {data.semesters.length > 1 ? (
-                    <button
-                      type="button"
-                      onClick={handleDeleteSemester}
-                      style={{
-                        backgroundColor: 'var(--absent-n-bg)',
-                        color: 'var(--absent-n-text)',
-                        borderColor: 'var(--absent-n-border)',
-                      }}
-                      className="px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer"
-                    >
-                      Удалить семестр
-                    </button>
-                  ) : (
-                    <span />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setShowSemSettingsModal(false)}
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-                  >
-                    Готово
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* МОДАЛЬНОЕ ОКНО: СПИСОК СТУДЕНТОВ */}
-          {showBulkStudentsModal && (
-            <div
-              style={{ backgroundColor: 'var(--overlay-bg)' }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
-              onClick={() => setShowBulkStudentsModal(false)}
-            >
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-strong)',
-                }}
-                className="w-full max-w-lg rounded-2xl border shadow-2xl p-5 sm:p-6"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h3 className="text-lg font-bold mb-2">Вставить список студентов</h3>
-                <p style={{ color: 'var(--text-muted)' }} className="text-xs mb-3">
-                  Каждая строка — один студент. Нумерация в начале строки автоматически удаляется.
-                </p>
-                <textarea
-                  value={bulkStudentsText}
-                  onChange={(e) => setBulkStudentsText(e.target.value)}
-                  rows={10}
-                  placeholder={`1. Иванов Иван Иванович\n2. Петров Петр Петрович\n3. Сидоров Сидор Сидорович`}
+                <div
                   style={{
-                    backgroundColor: 'var(--bg-subhead)',
+                    backgroundColor: 'var(--bg-subtle)',
                     borderColor: 'var(--border-soft)',
-                    color: 'var(--text-primary)',
                   }}
-                  className="w-full px-3 py-2 rounded-xl border text-sm font-mono resize-y"
-                />
-                <div className="flex items-center justify-end gap-2 pt-3">
+                  className="inline-flex p-1 rounded-xl border self-start"
+                >
                   <button
-                    type="button"
-                    onClick={() => setShowBulkStudentsModal(false)}
-                    style={{
-                      backgroundColor: 'var(--bg-subtle)',
-                      color: 'var(--text-primary)',
-                    }}
-                    className="px-4 py-2 rounded-xl text-xs font-medium cursor-pointer"
+                    onClick={() => setActiveTab('weekly')}
+                    style={
+                      activeTab === 'weekly'
+                        ? { backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }
+                        : { color: 'var(--text-secondary)' }
+                    }
+                    className="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer"
                   >
-                    Отмена
+                    Журнал по неделям
                   </button>
                   <button
-                    type="button"
-                    onClick={handleBulkAddStudents}
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                    onClick={() => setActiveTab('summary')}
+                    style={
+                      activeTab === 'summary'
+                        ? { backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }
+                        : { color: 'var(--text-secondary)' }
+                    }
+                    className="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer"
                   >
-                    Добавить студентов
+                    Сводная за {totalWeeksCount} нед.
                   </button>
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* МОДАЛЬНОЕ ОКНО: РЕДАКТИРОВАНИЕ СТУДЕНТА */}
-          {editingStudent && (
-            <div
-              style={{ backgroundColor: 'var(--overlay-bg)' }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
-              onClick={() => setEditingStudent(null)}
-            >
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-strong)',
-                }}
-                className="w-full max-w-md rounded-2xl border shadow-2xl p-5 sm:p-6"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h3 className="text-lg font-bold mb-3">Редактировать ФИО</h3>
-                <input
-                  type="text"
-                  value={editingStudent.name}
-                  onChange={(e) => setEditingStudent({ ...editingStudent, name: e.target.value })}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => setShowBulkStudentsModal(true)}
+                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+                  className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                >
+                  + Вставить список
+                </button>
+
+                <button
+                  onClick={() => fileInputRef.current?.click()}
                   style={{
-                    backgroundColor: 'var(--bg-subhead)',
-                    borderColor: 'var(--border-soft)',
+                    backgroundColor: 'var(--bg-subtle)',
                     color: 'var(--text-primary)',
+                    borderColor: 'var(--border-soft)',
                   }}
-                  className="w-full px-3 py-2 rounded-xl border text-sm mb-3"
-                  autoFocus
-                />
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEditingStudent(null)}
-                    style={{
-                      backgroundColor: 'var(--bg-subtle)',
-                      color: 'var(--text-primary)',
-                    }}
-                    className="px-4 py-2 rounded-xl text-xs font-medium cursor-pointer"
-                  >
-                    Отмена
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveEditStudent}
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-                  >
-                    Сохранить
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+                  className="px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                >
+                  📅 Импорт .ics
+                </button>
 
-          {/* МОДАЛЬНОЕ ОКНО: УДАЛЕНИЕ СТУДЕНТА */}
-          {confirmDeleteStudentId && (
-            <div
-              style={{ backgroundColor: 'var(--overlay-bg)' }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
-              onClick={() => setConfirmDeleteStudentId(null)}
-            >
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-strong)',
-                }}
-                className="w-full max-w-md rounded-2xl border shadow-2xl p-5 sm:p-6"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h3 className="text-lg font-bold mb-2">Удалить студента?</h3>
-                <p style={{ color: 'var(--text-muted)' }} className="text-xs mb-4">
-                  Все отметки посещаемости этого студента будут удалены. Действие необратимо.
-                </p>
-                <div className="flex items-center justify-end gap-2">
+                {hasScheduleNames && (
                   <button
-                    type="button"
-                    onClick={() => setConfirmDeleteStudentId(null)}
-                    style={{
-                      backgroundColor: 'var(--bg-subtle)',
-                      color: 'var(--text-primary)',
-                    }}
-                    className="px-4 py-2 rounded-xl text-xs font-medium cursor-pointer"
-                  >
-                    Отмена
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleConfirmDeleteStudent}
+                    onClick={handleClearSchedule}
                     style={{
                       backgroundColor: 'var(--absent-n-bg)',
                       color: 'var(--absent-n-text)',
                       borderColor: 'var(--absent-n-border)',
                     }}
-                    className="px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer"
+                    className="px-3 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer"
                   >
-                    Удалить
+                    Очистить расписание (.ics)
                   </button>
-                </div>
+                )}
+
+                <button
+                  onClick={openExportModal}
+                  style={{
+                    backgroundColor: 'var(--accent)',
+                    color: 'var(--accent-text)',
+                  }}
+                  className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-2xs"
+                >
+                  📄 Экспорт DOCX / PDF
+                </button>
+
+                <button
+                  onClick={handleExportCSV}
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--border-soft)',
+                  }}
+                  className="px-3 py-2 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                >
+                  ↓ CSV
+                </button>
               </div>
             </div>
-          )}
 
-          {/* МОДАЛЬНОЕ ОКНО: ИМПОРТ .ICS */}
-          {pendingICS && (
-            <div
-              style={{ backgroundColor: 'var(--overlay-bg)' }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
-              onClick={() => setPendingICS(null)}
-            >
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-strong)',
-                }}
-                className="w-full max-w-md rounded-2xl border shadow-2xl p-5 sm:p-6"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h3 className="text-lg font-bold mb-2">Импорт расписания</h3>
-                <p style={{ color: 'var(--text-muted)' }} className="text-xs mb-3">
-                  Файл: <strong>{pendingICS.fileName}</strong>
-                  <br />
-                  Найдено событий: <strong>{pendingICS.events.length}</strong>
-                  <br />
-                  <br />
-                  События будут распределены по парам (1–4) в порядке начала занятий в каждый день. Существующее расписание будет заменено.
-                </p>
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPendingICS(null)}
-                    style={{
-                      backgroundColor: 'var(--bg-subtle)',
-                      color: 'var(--text-primary)',
-                    }}
-                    className="px-4 py-2 rounded-xl text-xs font-medium cursor-pointer"
-                  >
-                    Отмена
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleApplyICS}
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-                  >
-                    Применить
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+            {activeTab === 'weekly' ? (
+              <div className="space-y-4">
+                {/* Навигатор по неделям и легенда */}
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-soft)',
+                  }}
+                  className="border rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => setSelectedWeek((w) => Math.max(1, w - 1))}
+                      disabled={currentWeek.weekNum <= 1}
+                      style={{
+                        backgroundColor: 'var(--bg-subtle)',
+                        color: 'var(--text-primary)',
+                      }}
+                      className="w-9 h-9 rounded-xl disabled:opacity-40 font-bold flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      ←
+                    </button>
 
-          {/* МОДАЛЬНОЕ ОКНО: ЭКСПОРТ DOCX/PDF */}
-          {showExportModal && (
-            <div
-              style={{ backgroundColor: 'var(--overlay-bg)' }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
-              onClick={() => !isExporting && setShowExportModal(false)}
-            >
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-strong)',
-                }}
-                className="w-full max-w-lg rounded-2xl border shadow-2xl p-5 sm:p-6"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h3 className="text-lg font-bold mb-2">Экспорт журнала</h3>
-                <p style={{ color: 'var(--text-muted)' }} className="text-xs mb-4">
-                  Выберите период для выгрузки в DOCX или PDF. Сводная ведомость (IV) будет добавлена в конец автоматически.
-                </p>
-
-                <div className="space-y-3">
-                  <div>
-                    <label className="text-xs font-medium block mb-1">Период</label>
-                    <div
+                    <select
+                      value={currentWeek.weekNum}
+                      onChange={(e) => setSelectedWeek(Number(e.target.value))}
                       style={{
                         backgroundColor: 'var(--bg-subhead)',
                         borderColor: 'var(--border-soft)',
+                        color: 'var(--text-primary)',
                       }}
-                      className="inline-flex p-1 rounded-xl border"
+                      className="px-3.5 py-2 rounded-xl border text-sm font-bold focus:outline-none cursor-pointer"
                     >
-                      {[
-                        { id: 'month', label: 'Месяц' },
-                        { id: 'weeks', label: 'Недели' },
-                        { id: 'semester', label: 'Весь семестр' },
-                      ].map((m) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => setExportPeriodMode(m.id)}
-                          style={
-                            exportPeriodMode === m.id
-                              ? { backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }
-                              : { color: 'var(--text-secondary)' }
-                          }
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
-                        >
-                          {m.label}
-                        </button>
+                      {weeks.map((w) => (
+                        <option key={w.weekNum} value={w.weekNum}>
+                          Неделя {w.weekNum} ({w.rangeLabel})
+                        </option>
                       ))}
+                    </select>
+
+                    <button
+                      onClick={() => setSelectedWeek((w) => Math.min(totalWeeksCount, w + 1))}
+                      disabled={currentWeek.weekNum >= totalWeeksCount}
+                      style={{
+                        backgroundColor: 'var(--bg-subtle)',
+                        color: 'var(--text-primary)',
+                      }}
+                      className="w-9 h-9 rounded-xl disabled:opacity-40 font-bold flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      →
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleAddExtraWeek}
+                      title="Добавить дополнительную учебную неделю в конец семестра"
+                      style={{
+                        backgroundColor: 'var(--bg-subtle)',
+                        color: 'var(--text-secondary)',
+                        borderColor: 'var(--border-strong)',
+                      }}
+                      className="px-3 py-2 rounded-xl border border-dashed text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      + Неделя
+                    </button>
+
+                    {totalWeeksCount > DEFAULT_WEEKS && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveExtraWeek}
+                        title={`Удалить последнюю добавленную неделю (№${totalWeeksCount})`}
+                        style={{
+                          backgroundColor: 'var(--absent-n-bg)',
+                          color: 'var(--absent-n-text)',
+                          borderColor: 'var(--absent-n-border)',
+                        }}
+                        className="px-2.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        − Нед. {totalWeeksCount}
+                      </button>
+                    )}
+
+                    <div className="hidden 2xl:flex items-center gap-1 ml-2 flex-wrap">
+                      {weeks.map((w) => {
+                        const active = w.weekNum === currentWeek.weekNum;
+                        return (
+                          <button
+                            key={w.weekNum}
+                            onClick={() => setSelectedWeek(w.weekNum)}
+                            title={`Неделя ${w.weekNum} (${w.rangeLabel})`}
+                            style={
+                              active
+                                ? { backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }
+                                : {
+                                    backgroundColor: 'var(--bg-subtle)',
+                                    color: 'var(--text-muted)',
+                                  }
+                            }
+                            className="w-7 h-7 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+                          >
+                            {w.weekNum}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-
-                  {exportPeriodMode === 'month' && (
-                    <div>
-                      <label className="text-xs font-medium block mb-1">Месяц</label>
-                      <select
-                        value={exportMonthKey}
-                        onChange={(e) => setExportMonthKey(e.target.value)}
-                        style={{
-                          backgroundColor: 'var(--bg-subhead)',
-                          borderColor: 'var(--border-soft)',
-                          color: 'var(--text-primary)',
-                        }}
-                        className="w-full px-3 py-2 rounded-xl border text-sm"
-                      >
-                        {availableMonths.map((m) => (
-                          <option key={m.key} value={m.key}>
-                            {m.label} (недели: {m.weekNums.join(', ')})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  {exportPeriodMode === 'weeks' && (
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="text-xs font-medium block mb-1">С недели</label>
-                        <input
-                          type="number"
-                          min="1"
-                          max={weeks.length}
-                          value={exportWeekFrom}
-                          onChange={(e) => setExportWeekFrom(Number(e.target.value))}
-                          style={{
-                            backgroundColor: 'var(--bg-subhead)',
-                            borderColor: 'var(--border-soft)',
-                            color: 'var(--text-primary)',
-                          }}
-                          className="w-full px-3 py-2 rounded-xl border text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-xs font-medium block mb-1">По неделю</label>
-                        <input
-                          type="number"
-                          min="1"
-                          max={weeks.length}
-                          value={exportWeekTo}
-                          onChange={(e) => setExportWeekTo(Number(e.target.value))}
-                          style={{
-                            backgroundColor: 'var(--bg-subhead)',
-                            borderColor: 'var(--border-soft)',
-                            color: 'var(--text-primary)',
-                          }}
-                          className="w-full px-3 py-2 rounded-xl border text-sm"
-                        />
-                      </div>
-                    </div>
-                  )}
 
                   <div
                     style={{
                       backgroundColor: 'var(--bg-subhead)',
                       borderColor: 'var(--border-soft)',
                     }}
-                    className="text-xs rounded-xl border p-3"
+                    className="flex flex-wrap items-center gap-3 text-xs px-3.5 py-2 rounded-xl border"
                   >
-                    <span style={{ color: 'var(--text-muted)' }}>Будет выгружено недель: </span>
-                    <strong>{selectedWeeksForExport.length}</strong>
+                    <span style={{ color: 'var(--text-muted)' }} className="font-medium">
+                      Нажатие:
+                    </span>
+                    <span
+                      style={{ color: 'var(--present-text)' }}
+                      className="inline-flex items-center gap-1.5 font-semibold"
+                    >
+                      <span
+                        style={{
+                          backgroundColor: 'var(--present-bg)',
+                          borderColor: 'var(--present-border)',
+                        }}
+                        className="w-5 h-5 rounded-md border flex items-center justify-center"
+                      >
+                        +
+                      </span>
+                      Присутствует
+                    </span>
+                    <span style={{ color: 'var(--text-faint)' }}>→</span>
+                    <span
+                      style={{ color: 'var(--absent-n-text)' }}
+                      className="inline-flex items-center gap-1.5 font-semibold"
+                    >
+                      <span
+                        style={{
+                          backgroundColor: 'var(--absent-n-bg)',
+                          borderColor: 'var(--absent-n-border)',
+                        }}
+                        className="w-5 h-5 rounded-md border flex items-center justify-center"
+                      >
+                        Н
+                      </span>
+                      Неуваж. (2 ч.)
+                    </span>
+                    <span style={{ color: 'var(--text-faint)' }}>→</span>
+                    <span
+                      style={{ color: 'var(--absent-b-text)' }}
+                      className="inline-flex items-center gap-1.5 font-semibold"
+                    >
+                      <span
+                        style={{
+                          backgroundColor: 'var(--absent-b-bg)',
+                          borderColor: 'var(--absent-b-border)',
+                        }}
+                        className="w-5 h-5 rounded-md border flex items-center justify-center"
+                      >
+                        Б
+                      </span>
+                      Болезнь (2 ч.)
+                    </span>
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-4 mt-4 border-t" style={{ borderColor: 'var(--border-soft)' }}>
-                  <button
-                    type="button"
-                    onClick={() => setShowExportModal(false)}
-                    disabled={isExporting}
-                    style={{
-                      backgroundColor: 'var(--bg-subtle)',
-                      color: 'var(--text-primary)',
-                    }}
-                    className="px-4 py-2 rounded-xl text-xs font-medium cursor-pointer disabled:opacity-50"
-                  >
-                    Отмена
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDownloadPdf}
-                    disabled={isExporting}
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      borderColor: 'var(--border-strong)',
-                    }}
-                    className="px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer disabled:opacity-50"
-                  >
-                    {isExporting ? 'Создание...' : 'Скачать PDF'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDownloadDocx}
-                    disabled={isExporting}
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
-                  >
-                    {isExporting ? 'Создание...' : 'Скачать DOCX'}
-                  </button>
+                {/* Поиск */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="relative max-w-sm w-full">
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Поиск по фамилии студента..."
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-soft)',
+                        color: 'var(--text-primary)',
+                      }}
+                      className="w-full pl-3.5 pr-8 py-2 rounded-xl border text-xs sm:text-sm focus:outline-none"
+                    />
+                    {searchQuery && (
+                      <button
+                        onClick={() => setSearchQuery('')}
+                        style={{ color: 'var(--text-muted)' }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ color: 'var(--text-muted)' }} className="text-xs">
+                    Пустые пары остаются без знаков автоматически (как на сайте, так и в DOCX/PDF).
+                  </div>
                 </div>
-              </div>
-            </div>
-          )}
-        </div>
-      );
-    }
 
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(<App />);
-  </script>
-</body>
-</html>
+                {/* ТАБЛИЦА НЕДЕЛИ */}
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-strong)',
+                  }}
+                  className="border rounded-2xl shadow-xs"
+                >
+                  <div className="table-scroll-area rounded-2xl">
+                    <table className="w-full border-separate border-spacing-0 text-left">
+                      <thead className="sticky-thead">
+                        <tr>
+                          <th
+                            rowSpan={2}
+                            style={{
+                              ...fioStickyColStyle,
+                              backgroundColor: 'var(--bg-head)',
+                              color: 'var(--text-secondary)',
+                            }}
+                            className="sticky-left-header px-2.5 sm:px-4 py-3 text-xs font-bold uppercase tracking-wider divider-section-right head-border-bottom"
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="truncate">
+                                {isCompactFio ? '№ / ФИО' : '№ / ФИО студента'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={toggleCompactFioWidth}
+                                title={isCompactFio ? 'Расширить колонку ФИО' : 'Сузить колонку ФИО'}
+                                style={{
+                                  backgroundColor: 'var(--bg-surface)',
+                                  borderColor: 'var(--border-strong)',
+                                  color: 'var(--text-secondary)',
+                                }}
+                                className="sm:hidden shrink-0 px-1.5 py-0.5 rounded-md border text-[11px] font-bold leading-none cursor-pointer"
+                              >
+                                {isCompactFio ? '»' : '«'}
+                              </button>
+                            </div>
+                            <div
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                startFioResize(e.clientX);
+                              }}
+                              onTouchStart={(e) => {
+                                if (e.touches && e.touches[0]) {
+                                  startFioResize(e.touches[0].clientX);
+                                }
+                              }}
+                              title="Потяните, чтобы изменить ширину колонки ФИО"
+                              className={`fio-resize-handle ${isResizingFio ? 'is-resizing' : ''}`}
+                            />
+                          </th>
+
+                          {currentWeek.days.map((day, dIdx) => {
+                            const isLastDay = dIdx === currentWeek.days.length - 1;
+                            return (
+                              <th
+                                key={day.dateISO}
+                                colSpan={4}
+                                style={{
+                                  backgroundColor: 'var(--bg-head)',
+                                  color: 'var(--text-primary)',
+                                }}
+                                className={`px-2 py-2.5 text-center head-border-bottom ${
+                                  isLastDay ? 'divider-section-right' : 'div
+[file content end]
