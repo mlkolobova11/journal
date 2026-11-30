@@ -587,80 +587,84 @@
       { id: 'dark', label: 'Темная', dot: '#3B82F6' },
     ];
 
-    // Аккуратное сокращение названий пар, чтобы не нарушать ширину и высоту ячеек таблицы
-    function abbreviateSubjectName(rawName, maxLen = 15) {
+    // Максимальное сокращение названий предметов:
+    // "практическая фонетика 1ия" -> "ПФ 1ия"
+    // "практикум по устной..." -> "ПУиПК №ия" (или конкретный номер/язык, если указан)
+    function abbreviateSubjectName(rawName, maxLen = 14) {
       const clean = String(rawName || '').replace(/\s+/g, ' ').trim();
       if (!clean) return '';
 
-      // Удаляем лишние уточнения в скобках в конце, если строка слишком длинная (например "(лекция)", "(практика)")
-      let compact = clean
-        .replace(/\((лекция|лек\.?)\)/gi, '(лек.)')
-        .replace(/\((практика|практическое занятие|практ\.?)\)/gi, '(пр.)')
-        .replace(/\((семинар|сем\.?)\)/gi, '(сем.)')
-        .replace(/\((лабораторная|лаб\.?)\)/gi, '(лаб.)');
+      const lower = clean.toLowerCase();
 
-      const replacements = [
-        [/иностранный язык/gi, 'Ин. яз.'],
-        [/иностранного языка/gi, 'ин. яз.'],
-        [/второй иностранный язык/gi, '2-й ин. яз.'],
-        [/первый иностранный язык/gi, '1-й ин. яз.'],
-        [/физическая культура и спорт/gi, 'Физ. культ.'],
-        [/физическая культура/gi, 'Физ. культ.'],
-        [/прикладная физическая культура/gi, 'Прикл. физ-ра'],
-        [/практический курс/gi, 'Практ. курс'],
-        [/теоретическая грамматика/gi, 'Теор. грамм.'],
-        [/практическая грамматика/gi, 'Практ. грамм.'],
-        [/теоретическая фонетика/gi, 'Теор. фон.'],
-        [/практическая фонетика/gi, 'Практ. фон.'],
-        [/лексикология/gi, 'Лексикол.'],
-        [/стилистика/gi, 'Стилист.'],
-        [/страноведение/gi, 'Страновед.'],
-        [/лингвострановедение/gi, 'Лингвостр.'],
-        [/языкознание/gi, 'Языкозн.'],
-        [/введение в языкознание/gi, 'Введ. в яз-е'],
-        [/история литературы/gi, 'Ист. лит-ры'],
-        [/зарубежная литература/gi, 'Заруб. лит.'],
-        [/история россии/gi, 'Ист. России'],
-        [/всеобщая история/gi, 'Всеобщ. ист.'],
-        [/философия/gi, 'Философ.'],
-        [/психология/gi, 'Психол.'],
-        [/педагогика/gi, 'Педагог.'],
-        [/информатика/gi, 'Информ.'],
-        [/информационные технологии/gi, 'Инф. техн.'],
-        [/безопасность жизнедеятельности/gi, 'БЖД'],
-        [/основы российской государственности/gi, 'ОРГ'],
-        [/культура речи/gi, 'Культ. речи'],
-        [/русский язык/gi, 'Рус. яз.'],
-        [/латинский язык/gi, 'Лат. яз.'],
-        [/английский язык/gi, 'Англ. яз.'],
-        [/немецкий язык/gi, 'Нем. яз.'],
-        [/французский язык/gi, 'Франц. яз.'],
-        [/испанский язык/gi, 'Исп. яз.'],
-        [/итальянский язык/gi, 'Итал. яз.'],
-        [/китайский язык/gi, 'Кит. яз.'],
-        [/японский язык/gi, 'Япон. яз.'],
-        [/корейский язык/gi, 'Корейск. яз.'],
-        [/арабский язык/gi, 'Араб. яз.'],
-        [/перевод/gi, 'Перев.'],
-        [/перевода/gi, 'перев.'],
-      ];
-
-      for (const [pattern, shortText] of replacements) {
-        compact = compact.replace(pattern, shortText);
+      // Извлекаем номер/обозначение иностранного языка или дисциплины, если есть (например "1ия", "1 ия", "2 ия", "№ия")
+      let langTag = '';
+      const numLangMatch = clean.match(/([1-9])\s*(?:[-–]?\s*й)?\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
+      if (numLangMatch) {
+        langTag = `${numLangMatch[1]}ия`;
+      } else if (/№\s*ия|№ия/i.test(clean)) {
+        langTag = '№ия';
+      } else if (/(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i.test(clean)) {
+        langTag = 'ия';
       }
 
-      if (compact.length <= maxLen) return compact;
+      if (/практическ\w*\s+фонетик\w*/i.test(lower)) {
+        return langTag ? `ПФ ${langTag}` : 'ПФ';
+      }
+      if (/практикум\s+по\s+устн\w*/i.test(lower) || /устн\w*\s+(?:реч\w*|коммуникац\w*|перевод\w*)/i.test(lower)) {
+        return `ПУиПК ${langTag || '№ия'}`;
+      }
+      if (/практическ\w*\s+грамматик\w*/i.test(lower)) {
+        return langTag ? `ПГ ${langTag}` : 'ПГ';
+      }
+      if (/теоретическ\w*\s+грамматик\w*/i.test(lower)) {
+        return langTag ? `ТГ ${langTag}` : 'ТГ';
+      }
+      if (/теоретическ\w*\s+фонетик\w*/i.test(lower)) {
+        return langTag ? `ТФ ${langTag}` : 'ТФ';
+      }
+      if (/лексиколог\w*/i.test(lower)) {
+        return langTag ? `Лекс. ${langTag}` : 'Лекс.';
+      }
+      if (/стилистик\w*/i.test(lower)) {
+        return langTag ? `Стил. ${langTag}` : 'Стил.';
+      }
+      if (/физическ\w*\s+культур\w*/i.test(lower)) {
+        return 'Физ-ра';
+      }
+      if (/истори\w*\s+росси\w*/i.test(lower)) {
+        return 'Ист. Рос.';
+      }
+      if (/безопасност\w*\s+жизнедеятельност\w*/i.test(lower)) {
+        return 'БЖД';
+      }
+      if (/философ\w*/i.test(lower)) {
+        return 'Филос.';
+      }
+      if (/психолог\w*/i.test(lower)) {
+        return 'Психол.';
+      }
 
-      // Если всё ещё длиннее maxLen — сокращаем длинные слова до 4 букв с точкой
-      const words = compact.split(' ');
-      const shortenedWords = words.map((w) => {
-        if (w.length <= 4 || w.endsWith('.')) return w;
-        return w.slice(0, 4) + '.';
-      });
-      const joined = shortenedWords.join(' ');
-      if (joined.length <= maxLen) return joined;
+      // Общее сокращение многословных названий в аббревиатуру заглавных букв (если слов >= 2)
+      const words = clean
+        .replace(/[()«»".,:;!?/\\-]+/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w && !['по', 'и', 'в', 'на', 'с', 'со', 'из', 'к', 'о', 'об', 'для', 'у'].includes(w.toLowerCase()));
 
-      return joined.slice(0, maxLen - 1).trimEnd() + '.';
+      if (words.length >= 2) {
+        const abbr = words
+          .slice(0, 4)
+          .map((w) => {
+            if (/^\d+$/.test(w)) return w;
+            return w[0].toUpperCase();
+          })
+          .join('');
+        if (abbr.length >= 2 && abbr.length <= maxLen) {
+          return abbr;
+        }
+      }
+
+      if (clean.length <= maxLen) return clean;
+      return clean.slice(0, maxLen - 1).trimEnd() + '.';
     }
 
     function parseISODate(isoStr) {
@@ -985,7 +989,20 @@
       return m1 === m2 ? m1 : `${m1} — ${m2}`;
     }
 
-    // Генерация HTML для конвертации в PDF (вертикальные сокращённые названия пар по нижнему краю, тонкие линии, диагональные ячейки в сводной)
+    // SVG-отрисовка вертикального текста с выравниванием по нижнему краю (надёжно для PDF / html2canvas)
+    function renderPdfVerticalSvg(shortSubj, escapeHtml) {
+      if (!shortSubj) return '';
+      const safe = escapeHtml(shortSubj);
+      return `
+        <svg class="vert-svg" viewBox="0 0 18 52" width="18" height="52" xmlns="http://www.w3.org/2000/svg">
+          <g transform="translate(11, 50) rotate(-90)">
+            <text x="0" y="0" text-anchor="start" font-family="Times New Roman, Times, serif" font-size="7.5" fill="#000000">${safe}</text>
+          </g>
+        </svg>
+      `;
+    }
+
+    // Генерация HTML для PDF (без закраски сводной таблицы, тонкие линии, корректные вертикальные сокращённые названия пар)
     function buildJournalPrintHTML(semester, allWeeks, selectedWeeksList, stats, starostaName) {
       const students = semester.students || [];
       const rowCount = Math.max(20, students.length);
@@ -1013,8 +1030,8 @@
               [1, 2, 3, 4]
                 .map((p) => {
                   const rawSubj = (semester.schedule?.[`${d.dateISO}_${p}`] || '').trim();
-                  const shortSubj = abbreviateSubjectName(rawSubj, 15);
-                  return `<th class="pair-head"><div class="vert-wrap"><span class="vert-text">${escapeHtml(shortSubj)}</span></div></th>`;
+                  const shortSubj = abbreviateSubjectName(rawSubj, 14);
+                  return `<th class="pair-head">${renderPdfVerticalSvg(shortSubj, escapeHtml)}</th>`;
                 })
                 .join('')
             )
@@ -1106,7 +1123,7 @@
         })
         .join('');
 
-      // Обязательный финальный лист: IV. Сводная ведомость с диагональным делением каждой ячейки
+      // Обязательный финальный лист: IV. Сводная ведомость без заливки, с диагональным делением каждой ячейки
       const totalWeeks = allWeeks.length;
       const weekNumHeaders = allWeeks
         .map((w) => `<th class="sum-week-num">${w.weekNum}</th>`)
@@ -1122,8 +1139,8 @@
             if (!st) {
               return `<td class="diag-cell"></td>`;
             }
-            const bVal = stStat?.weeks[w.weekNum]?.b ?? 0; // по уваж. (болезнь)
-            const nVal = stStat?.weeks[w.weekNum]?.n ?? 0; // по неуваж.
+            const bVal = stStat?.weeks[w.weekNum]?.b ?? 0;
+            const nVal = stStat?.weeks[w.weekNum]?.n ?? 0;
             return `
               <td class="diag-cell">
                 <div class="diag-box">
@@ -1139,14 +1156,14 @@
         const semNVal = st ? (stStat?.semN ?? 0) : '';
         const semDiagCell = st
           ? `
-            <td class="diag-cell sem-diag">
+            <td class="diag-cell">
               <div class="diag-box">
                 <span class="diag-top">${semBVal}</span>
                 <span class="diag-bot">${semNVal}</span>
               </div>
             </td>
           `
-          : `<td class="diag-cell sem-diag"></td>`;
+          : `<td class="diag-cell"></td>`;
 
         const noteText =
           st && stStat
@@ -1220,7 +1237,7 @@
             }
             .doc-page {
               width: 285mm;
-              padding: 5mm 7mm;
+              padding: 4mm 6mm;
               box-sizing: border-box;
               page-break-after: always;
               break-after: page;
@@ -1262,6 +1279,7 @@
               border-collapse: collapse;
               table-layout: fixed;
               font-size: 9pt;
+              background: #ffffff;
             }
             .journal-table th, .journal-table td,
             .summary-table th, .summary-table td {
@@ -1269,6 +1287,7 @@
               padding: 1px 2px;
               vertical-align: middle;
               color: #000000;
+              background: #ffffff !important;
             }
             .left-label {
               width: 50mm;
@@ -1304,28 +1323,16 @@
             }
             .pair-head {
               height: 54px;
-              padding: 2px 0 !important;
+              padding: 1px 0 !important;
               vertical-align: bottom !important;
               text-align: center;
               font-weight: normal;
-              overflow: hidden;
             }
-            .vert-wrap {
-              height: 50px;
-              display: flex;
-              align-items: flex-end;
-              justify-content: center;
-              overflow: hidden;
-            }
-            .vert-text {
-              writing-mode: vertical-rl;
-              transform: rotate(180deg);
-              font-size: 7pt;
-              line-height: 1;
-              white-space: nowrap;
-              text-align: left;
-              max-height: 50px;
-              overflow: hidden;
+            .vert-svg {
+              display: block;
+              margin: 0 auto;
+              width: 18px;
+              height: 52px;
             }
             .total-group-head {
               width: 32mm;
@@ -1417,7 +1424,7 @@
             .diag-cell {
               padding: 0 !important;
               height: 18px;
-              background-image: linear-gradient(to top left, transparent calc(50% - 0.35pt), #444444 50%, transparent calc(50% + 0.35pt));
+              background-image: linear-gradient(to top left, transparent calc(50% - 0.35pt), #444444 50%, transparent calc(50% + 0.35pt)) !important;
             }
             .diag-box {
               position: relative;
@@ -1455,11 +1462,11 @@
       `;
     }
 
-    // Генерация настоящего файла .docx по образцу:
-    // - тонкие линии (size: 2)
-    // - фиксированная сетка (table-layout: fixed), чтобы формат таблицы не менялся
-    // - вертикальные сокращённые названия пар с выравниванием по нижнему краю (btLr + LEFT)
-    // - в сводной ведомости диагональное деление ячеек (tr2bl) с уваж. (верх-лево) и неуваж. (низ-право) часами, 0 при отсутствии пропусков
+    // Генерация .docx:
+    // - точные размеры страницы из вашего образца (22780 x 16820 dxa), поля 450 dxa, чтобы лист влезал целиком
+    // - тонкие линии (size: 2), фиксированная ширина колонок (суммарно 21540 dxa)
+    // - максимально сокращённые названия пар вертикально по нижнему краю (btLr + LEFT)
+    // - итоговая сводная таблица без заливки, с диагональным делением ячеек (tr2bl)
     async function generateJournalDocxBlob(semester, allWeeks, selectedWeeksList, stats, starostaName) {
       const docxLib = window.docx;
       if (!docxLib) {
@@ -1487,7 +1494,6 @@
       const rowCount = Math.max(20, students.length);
       const safeStarosta = (starostaName || '').trim();
 
-      // Тонкие линии как в оригинальном документе
       const thinBorder = { style: BorderStyle.SINGLE, size: 2, color: '000000' };
       const cellBorders = {
         top: thinBorder,
@@ -1500,8 +1506,10 @@
         bottom: thinBorder,
         left: thinBorder,
         right: thinBorder,
-        tr2bl: { style: BorderStyle.SINGLE, size: 2, color: '555555' },
+        tr2bl: { style: BorderStyle.SINGLE, size: 2, color: '444444' },
       };
+
+      const noShading = { fill: 'auto' };
 
       const makeRun = (text, opts = {}) =>
         new TextRun({
@@ -1514,7 +1522,7 @@
 
       const sections = [];
 
-      // Фиксированные ширины колонок для еженедельной таблицы (суммарно 21540 dxa)
+      // 3960 + 24 * 600 (14400) + 1380 + 1800 = 21540 dxa (ровно помещается в 22780 - 2*450 = 21880 dxa)
       const colWidthsWeekly = [
         3960,
         ...Array(24).fill(600),
@@ -1522,7 +1530,6 @@
         1800,
       ];
 
-      // 1. Страницы по выбранным неделям (раздел II)
       selectedWeeksList.forEach((week) => {
         const monthLabel = getWeekMonthLabel(week);
 
@@ -1530,6 +1537,7 @@
           new TableCell({
             width: { size: 3960, type: WidthType.DXA },
             borders: cellBorders,
+            shading: noShading,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -1545,6 +1553,7 @@
                 columnSpan: 4,
                 width: { size: 2400, type: WidthType.DXA },
                 borders: cellBorders,
+                shading: noShading,
                 verticalAlign: VerticalAlign.CENTER,
                 children: [
                   new Paragraph({
@@ -1560,6 +1569,7 @@
             rowSpan: 2,
             width: { size: 3180, type: WidthType.DXA },
             borders: cellBorders,
+            shading: noShading,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -1575,6 +1585,7 @@
           new TableCell({
             width: { size: 3960, type: WidthType.DXA },
             borders: cellBorders,
+            shading: noShading,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -1590,6 +1601,7 @@
                 columnSpan: 4,
                 width: { size: 2400, type: WidthType.DXA },
                 borders: cellBorders,
+                shading: noShading,
                 verticalAlign: VerticalAlign.CENTER,
                 children: [
                   new Paragraph({
@@ -1602,11 +1614,11 @@
           ),
         ];
 
-        // Строка 2 шапки: вертикальные сокращённые названия пар с выравниванием по нижнему краю ячейки
         const r2Cells = [
           new TableCell({
             width: { size: 3960, type: WidthType.DXA },
             borders: cellBorders,
+            shading: noShading,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -1624,13 +1636,11 @@
           ...week.days.flatMap((d) =>
             [1, 2, 3, 4].map((p) => {
               const rawSubj = (semester.schedule?.[`${d.dateISO}_${p}`] || '').trim();
-              const shortSubj = abbreviateSubjectName(rawSubj, 15);
+              const shortSubj = abbreviateSubjectName(rawSubj, 14);
               return new TableCell({
                 width: { size: 600, type: WidthType.DXA },
                 borders: cellBorders,
-                // В Word при TextDirection.BOTTOM_TO_TOP_LEFT_TO_RIGHT (btLr)
-                // AlignmentType.LEFT прижимает начало текста строго к НИЖНЕМУ краю ячейки,
-                // а VerticalAlign.CENTER центрирует строку по горизонтали столбца.
+                shading: noShading,
                 textDirection: TextDirection.BOTTOM_TO_TOP_LEFT_TO_RIGHT,
                 verticalAlign: VerticalAlign.CENTER,
                 margins: { top: 40, bottom: 50, left: 20, right: 20 },
@@ -1647,6 +1657,7 @@
           new TableCell({
             width: { size: 1380, type: WidthType.DXA },
             borders: cellBorders,
+            shading: noShading,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -1659,6 +1670,7 @@
           new TableCell({
             width: { size: 1800, type: WidthType.DXA },
             borders: cellBorders,
+            shading: noShading,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -1679,6 +1691,7 @@
             new TableCell({
               width: { size: 3960, type: WidthType.DXA },
               borders: cellBorders,
+              shading: noShading,
               verticalAlign: VerticalAlign.CENTER,
               margins: { left: 60, right: 40, top: 10, bottom: 10 },
               children: [
@@ -1705,6 +1718,7 @@
                 return new TableCell({
                   width: { size: 600, type: WidthType.DXA },
                   borders: cellBorders,
+                  shading: noShading,
                   verticalAlign: VerticalAlign.CENTER,
                   margins: { left: 10, right: 10, top: 10, bottom: 10 },
                   children: [
@@ -1720,6 +1734,7 @@
             new TableCell({
               width: { size: 1380, type: WidthType.DXA },
               borders: cellBorders,
+              shading: noShading,
               verticalAlign: VerticalAlign.CENTER,
               children: [
                 new Paragraph({
@@ -1732,6 +1747,7 @@
             new TableCell({
               width: { size: 1800, type: WidthType.DXA },
               borders: cellBorders,
+              shading: noShading,
               verticalAlign: VerticalAlign.CENTER,
               children: [
                 new Paragraph({
@@ -1750,6 +1766,7 @@
         });
 
         const weekTable = new Table({
+          width: { size: 21540, type: WidthType.DXA },
           layout: TableLayoutType.FIXED,
           columnWidths: colWidthsWeekly,
           rows: [
@@ -1774,10 +1791,10 @@
                 orientation: PageOrientation.LANDSCAPE,
               },
               margin: {
-                top: 620,
-                bottom: 620,
-                left: 620,
-                right: 620,
+                top: 450,
+                bottom: 450,
+                left: 450,
+                right: 450,
               },
             },
           },
@@ -1823,14 +1840,17 @@
         });
       });
 
-      // 2. Обязательный финальный лист: IV. Сводная ведомость с диагональным делением каждой ячейки
+      // Финальный лист: IV. Сводная ведомость (без заливки, суммарная ширина 21540 dxa)
       const totalWeeks = allWeeks.length;
       const weekColWidth = Math.max(540, Math.floor(14400 / totalWeeks));
+      const usedWeeksWidth = weekColWidth * totalWeeks;
+      const noteColWidth = Math.max(1800, 21540 - 3420 - usedWeeksWidth - 1260);
+      const totalSummaryWidth = 3420 + usedWeeksWidth + 1260 + noteColWidth;
       const colWidthsSummary = [
         3420,
         ...Array(totalWeeks).fill(weekColWidth),
         1260,
-        2460,
+        noteColWidth,
       ];
 
       const sumR0 = new TableRow({
@@ -1840,6 +1860,7 @@
             rowSpan: 4,
             width: { size: 3420, type: WidthType.DXA },
             borders: cellBorders,
+            shading: noShading,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -1852,6 +1873,7 @@
           new TableCell({
             columnSpan: totalWeeks + 1,
             borders: cellBorders,
+            shading: noShading,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -1863,8 +1885,9 @@
           }),
           new TableCell({
             rowSpan: 4,
-            width: { size: 2460, type: WidthType.DXA },
+            width: { size: noteColWidth, type: WidthType.DXA },
             borders: cellBorders,
+            shading: noShading,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -1883,6 +1906,7 @@
           new TableCell({
             columnSpan: totalWeeks,
             borders: cellBorders,
+            shading: noShading,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -1896,6 +1920,7 @@
             rowSpan: 3,
             width: { size: 1260, type: WidthType.DXA },
             borders: cellBorders,
+            shading: noShading,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -1914,6 +1939,7 @@
           new TableCell({
             columnSpan: totalWeeks,
             borders: cellBorders,
+            shading: noShading,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -1933,6 +1959,7 @@
             new TableCell({
               width: { size: weekColWidth, type: WidthType.DXA },
               borders: cellBorders,
+              shading: noShading,
               verticalAlign: VerticalAlign.CENTER,
               children: [
                 new Paragraph({
@@ -1945,11 +1972,11 @@
         ),
       });
 
-      // Helper для диагональной ячейки: верхний левый угол — уваж. (болезнь), нижний правый — неуваж.
       const buildDiagonalHoursCell = (widthDxa, excHours, unexcHours, hasStudent) => {
         return new TableCell({
           width: { size: widthDxa, type: WidthType.DXA },
           borders: diagCellBorders,
+          shading: noShading,
           verticalAlign: VerticalAlign.CENTER,
           margins: { top: 15, bottom: 15, left: 35, right: 35 },
           children: hasStudent
@@ -1995,6 +2022,7 @@
             new TableCell({
               width: { size: 3420, type: WidthType.DXA },
               borders: cellBorders,
+              shading: noShading,
               verticalAlign: VerticalAlign.CENTER,
               margins: { left: 60, right: 40, top: 10, bottom: 10 },
               children: [
@@ -2020,8 +2048,9 @@
               Boolean(st)
             ),
             new TableCell({
-              width: { size: 2460, type: WidthType.DXA },
+              width: { size: noteColWidth, type: WidthType.DXA },
               borders: cellBorders,
+              shading: noShading,
               verticalAlign: VerticalAlign.CENTER,
               margins: { left: 50, right: 40, top: 10, bottom: 10 },
               children: [
@@ -2037,6 +2066,7 @@
       });
 
       const summaryTable = new Table({
+        width: { size: totalSummaryWidth, type: WidthType.DXA },
         layout: TableLayoutType.FIXED,
         columnWidths: colWidthsSummary,
         rows: [sumR0, sumR1, sumR2, sumR3, ...sumBodyRows],
@@ -2055,10 +2085,10 @@
               orientation: PageOrientation.LANDSCAPE,
             },
             margin: {
-              top: 620,
-              bottom: 620,
-              left: 620,
-              right: 620,
+              top: 450,
+              bottom: 450,
+              left: 450,
+              right: 450,
             },
           },
         },
@@ -3635,7 +3665,7 @@
                                   key={`${day.dateISO}_${pairNum}`}
                                   title={
                                     subjectName
-                                      ? subjectName
+                                      ? `${subjectName} (${shortSubj})`
                                       : hasScheduleNames
                                       ? 'Нет пары'
                                       : pairLabels[pairNum - 1]
@@ -4552,10 +4582,10 @@
                     <strong>1 лист сводной ведомости за семестр</strong>
                   </div>
                   <div>
-                    • Названия пар автоматически сокращаются и располагаются вертикально по нижнему краю ячейки.
+                    • Названия пар сокращаются максимально (например: <strong>ПФ 1ия</strong>, <strong>ПУиПК №ия</strong>) по нижнему краю ячейки.
                   </div>
                   <div>
-                    • В сводной ведомости ячейки делятся по диагонали (уваж. / неуваж., 0 если пропусков нет).
+                    • В сводной ведомости ячейки делятся по диагонали без заливки (уваж. / неуваж., 0 если пропусков нет).
                   </div>
                 </div>
 
