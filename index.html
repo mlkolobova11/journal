@@ -596,10 +596,15 @@
 
       const lower = clean.toLowerCase();
 
-      // Извлекаем номер/обозначение иностранного языка или дисциплины, если есть (например "1ия", "1 ия", "2 ия", "№ия")
+      // Извлекаем номер/обозначение иностранного языка или дисциплины.
+      // Сначала проверяем составное обозначение «1/2 ИЯ», чтобы оно
+      // не распознавалось как «2 ИЯ» и не превращалось в «№ия» или «ВИ/ПИ».
       let langTag = '';
+      const combinedLangMatch = clean.match(/(?:^|\s)1\s*\/\s*2\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
       const numLangMatch = clean.match(/([1-9])\s*(?:[-–]?\s*й)?\s*(?:ия|и\.?\s*я\.?|иностранн\w*\s+язык\w*)/i);
-      if (numLangMatch) {
+      if (combinedLangMatch) {
+        langTag = '1/2 ИЯ';
+      } else if (numLangMatch) {
         langTag = `${numLangMatch[1]}ия`;
       } else if (/№\s*ия|№ия/i.test(clean)) {
         langTag = '№ия';
